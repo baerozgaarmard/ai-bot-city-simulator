@@ -940,6 +940,19 @@ export class SimEngine {
       // hand-edited save with a stale pointer does not reject the whole
       // world the way a missing personality or path must.
       if (a.dest !== null && (typeof a.dest !== 'object' || !Number.isFinite(a.dest.x) || !Number.isFinite(a.dest.y))) a.dest = null
+      // Recent actions are display-only history, like memories and
+      // events — and restore() drops malformed memory/event rows
+      // instead of rejecting the world — but the agent check above
+      // only verified recentActions is an array. A hand-edited save
+      // with a non-string entry (an object, a number) passed that
+      // check and reached the inspector, which renders each entry as
+      // a React child: an object child throws "Objects are not valid
+      // as a React child" and, with no error boundary, blanks the
+      // whole app right after the load. Drop non-string entries the
+      // way the history filters drop malformed rows; a real save only
+      // ever holds strings (complete() unshifts `${goal} at ${loc}`),
+      // capped at 5, so it is never touched.
+      a.recentActions = a.recentActions.filter((x: unknown) => typeof x === 'string').slice(0, 5)
       // Finite is not the same as in range: the check above passes
       // energy 500 or sociability 500, and those values then poison
       // the restored world — the inspector showed "Energy: 350%"

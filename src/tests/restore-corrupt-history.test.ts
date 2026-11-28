@@ -47,4 +47,30 @@ describe('restore() drops malformed memories and events', () => {
     expect(e.memories.length).toBe(memCount)
     expect(e.events.length).toBe(evCount)
   })
+  it('a save whose recentActions hold non-string entries drops them instead of loading them', () => {
+    const src = new SimEngine(42)
+    drive(src, 500)
+    const snap: any = src.snapshot()
+    const real = snap.agents[0].recentActions.filter((x: unknown) => typeof x === 'string')
+    // Hand-edited save: an object and a number among the strings. The
+    // agent check only verified recentActions is an array, so both
+    // reached the live agent — and the inspector renders each entry as
+    // a React child, where the object throws "Objects are not valid as
+    // a React child" and, with no error boundary, blanks the whole app
+    // right after the load.
+    snap.agents[0].recentActions = [{ bogus: true }, 42, ...real]
+    const e = new SimEngine(7)
+    expect(() => e.restore(snap)).not.toThrow()
+    expect(e.agents[0].recentActions).toEqual(real)
+    expect(() => drive(e, 1000)).not.toThrow()
+  })
+  it('a well-formed save keeps its recentActions intact', () => {
+    const src = new SimEngine(42)
+    drive(src, 500)
+    const snap: any = src.snapshot()
+    const real = snap.agents[0].recentActions
+    const e = new SimEngine(7)
+    e.restore(snap)
+    expect(e.agents[0].recentActions).toEqual(real)
+  })
 })
