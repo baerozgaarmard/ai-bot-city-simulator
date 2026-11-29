@@ -73,10 +73,21 @@ export function charPixels(dir: Dir, frame: Frame, hairStyle: string = 'short', 
   else if (hairStyle === 'curly') { fill(0, 3, 6, 17, 'H'); fill(4, 4, 6, 6, 'H'); fill(4, 4, 17, 17, 'H') }
   else { fill(0, 3, 8, 15, 'H'); fill(4, 4, 8, 10, 'H'); fill(4, 4, 13, 15, 'H') } // short, with fringe
   fill(5, 12, 8, 15, 'S')
-  // Ears (front + profile views only).
-  if (dir !== 'up') { g[9][7] = 'S'; g[9][16] = 'S' }
+  // Ears (front view only). A profile shows one ear at most, and at this
+  // resolution it would sit on skin either way — but the old code drew
+  // BOTH ears in left/right views too: one stacked directly above the
+  // nose pixel (col 7 in the left view, col 16 in the right, row 9 over
+  // the nose at row 10) reading as a two-pixel snout, and one floating
+  // detached behind the hair on the back side of the head (col 16 left,
+  // col 7 right). The back view draws no ears either.
+  if (dir === 'down') { g[9][7] = 'S'; g[9][16] = 'S' }
   if (dir === 'up') {
-    fill(5, 12, 8, 15, 'H')
+    // A bald agent has no hair to show from behind: the old fill covered
+    // rows 5-12 with hair for every style, so a bald agent — a thin
+    // strip on top in front view — grew a full head of hair the moment
+    // it turned around. Leave the skin fill for bald; the rows 0-1
+    // strip stays hair, so the head still reads as a head.
+    if (hairStyle !== 'bald') fill(5, 12, 8, 15, 'H')
     if (hairStyle === 'ponytail') fill(5, 14, 16, 17, 'H')
     if (hairStyle === 'long') { fill(5, 14, 6, 7, 'H'); fill(5, 14, 16, 17, 'H') }
   } else if (dir === 'down') {
