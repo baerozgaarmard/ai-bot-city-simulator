@@ -20,7 +20,7 @@ const drive = (e: SimEngine, minutes: number) => {
 // the live maximum, and a bad timer can delay an agent by minutes,
 // never strand it for days.
 describe('restore() clamps far-future timers to the restored timeline', () => {
-  it('a Resting agent with activityUntil a million minutes out finishes its rest', () => {
+  it('a Resting agent with activityUntil a million minutes out and no target drops the phantom rest', () => {
     const src = new SimEngine(42)
     const snap: any = src.snapshot()
     const a = snap.agents[0]
@@ -29,12 +29,18 @@ describe('restore() clamps far-future timers to the restored timeline', () => {
     a._target = undefined; a.path = []; a.dest = null
     const e = new SimEngine(7)
     e.restore(snap)
-    expect(e.agents[0].activityUntil).toBe(e.simMinutes + 240)
-    drive(e, 300)
-    // The rest ends at the clamped time (240 minutes in), so the agent
-    // completes it and moves on — it is not still in the same rest 300
-    // minutes later, whatever it picked next.
-    expect(e.agents[0].recentActions.length).toBeGreaterThan(0)
+    // No target means there is no rest to finish: the timer clamp
+    // used to keep the activity and complete it after 240 minutes,
+    // logging a rest the agent never took. restore() now drops a
+    // targetless activity outright (see restore-phantom-activity),
+    // so the agent picks a fresh goal at once instead of sitting in
+    // a rest it never started — still never stranded for days.
+    expect(e.agents[0].state).toBe('Idle')
+    expect(e.agents[0].activityUntil).toBe(0)
+    drive(e, 10)
+    // Pursuing a real goal, not still in the phantom rest.
+    expect((e.agents[0] as any)._target).toBeDefined()
+    expect(e.agents[0].state).not.toBe('Idle')
   })
   it('an Idle agent with cooldownUntil a million minutes out picks a new goal', () => {
     const src = new SimEngine(42)

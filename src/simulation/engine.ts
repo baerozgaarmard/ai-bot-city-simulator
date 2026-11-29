@@ -1032,6 +1032,39 @@ export class SimEngine {
       if (a.activityUntil > s.simMinutes + 240) a.activityUntil = s.simMinutes + 240
       if (a.cooldownUntil > s.simMinutes + 30) a.cooldownUntil = s.simMinutes + 30
       if ((a as any)._target) (a as any)._target.durationMin = Math.max(1, Math.min(240, (a as any)._target.durationMin))
+      // An activity state with no live activity target is a phantom:
+      // live operation only ever enters Working, Eating, Resting,
+      // Sleeping, Socializing, Shopping, Commuting or Waiting through
+      // arrive(), which always sets _target with the state, and
+      // complete() / resetAgent() clear state and target together — so
+      // a saved agent in one of those states without a target can only
+      // come from a hand-edited save (restore() drops a malformed
+      // _target above). Without this the agent sat in the activity
+      // until its window passed and then complete() logged a goal it
+      // never performed — a restored "Working" agent standing at home
+      // logged "Work at Residential District", and one standing at the
+      // park logged "Work at Central Park" — inflating the completed
+      // count with work that never happened. Drop the activity the way
+      // the stale-walk repair drops a walk with no route, so the agent
+      // picks a fresh goal on the next decision tick. A real save is
+      // never touched: its activity states always carry a target.
+      // The position gets the same repair: an activity-state agent
+      // with a valid target that is standing somewhere else — a
+      // hand-edited pos, or a save from before a map change — "worked"
+      // its whole shift at the wrong place (a Working agent restored
+      // at the park entrance logged "Work at Central Park"). Live
+      // operation only ever sets an activity state on arrival, so the
+      // agent is always standing exactly on its target's entrance;
+      // put a stray one back there instead of letting it work where
+      // it is not. A real save is never touched: its activity-state
+      // agents already stand on their entrance.
+      const ACTIVITY_STATES = ['Working', 'Eating', 'Resting', 'Sleeping', 'Socializing', 'Shopping', 'Commuting', 'Waiting']
+      const liveTarget: any = (a as any)._target
+      if (ACTIVITY_STATES.includes(a.state) && !liveTarget) {
+        a.state = 'Idle'; a.activity = 'Deciding what to do next'; a.dest = null; a.activityUntil = 0; a.cooldownUntil = 0
+      } else if (ACTIVITY_STATES.includes(a.state) && liveTarget && (Math.round(a.pos?.x ?? NaN) !== liveTarget.loc.entrance.x || Math.round(a.pos?.y ?? NaN) !== liveTarget.loc.entrance.y)) {
+        a.pos = { x: liveTarget.loc.entrance.x, y: liveTarget.loc.entrance.y }
+      }
     }
     this.agents = s.agents
     // Memories and events are z.any() in WorldSchema, so a hand-edited
