@@ -65,12 +65,23 @@ export function charPixels(dir: Dir, frame: Frame, hairStyle: string = 'short', 
   const g: string[][] = Array.from({ length: 32 }, () => Array(24).fill('.'))
   const fill = (r0: number, r1: number, c0: number, c1: number, ch: string) => { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) g[r][c] = ch }
   // Hair styles (back of head in 'up' view is all hair).
+  // Side hair hangs down the BACK of the head only. In a profile view
+  // the facing side is the face, so a side fill there hung in front of
+  // the nose: long hair curtained the face (15 hair pixels on the facing
+  // side, rows 5-12, with the nose poking through at row 10), a bob put
+  // a column of hair in front of the forehead, and a ponytail tied at
+  // the back hung in front of the face when the agent faced right.
+  // Front and back views keep both sides — they frame the face / cover
+  // the back of the head — and the ponytail keeps its one-sided design
+  // there, mirrored to the back side in profile views.
+  const sideL = dir !== 'left' // left side is the back when facing right
+  const sideR = dir !== 'right' // right side is the back when facing left
   if (hairStyle === 'bald') fill(0, 1, 8, 15, 'H')
-  else if (hairStyle === 'bob') { fill(0, 4, 7, 16, 'H'); fill(5, 11, 6, 6, 'H'); fill(5, 11, 17, 17, 'H') }
+  else if (hairStyle === 'bob') { fill(0, 4, 7, 16, 'H'); if (sideL) fill(5, 11, 6, 6, 'H'); if (sideR) fill(5, 11, 17, 17, 'H') }
   else if (hairStyle === 'bun') { fill(0, 4, 8, 15, 'H'); fill(0, 2, 11, 13, 'H') }
-  else if (hairStyle === 'long') { fill(0, 4, 7, 16, 'H'); fill(5, 14, 6, 7, 'H'); fill(5, 14, 16, 17, 'H') }
-  else if (hairStyle === 'ponytail') { fill(0, 4, 8, 15, 'H'); fill(5, 14, 16, 17, 'H') }
-  else if (hairStyle === 'curly') { fill(0, 3, 6, 17, 'H'); fill(4, 4, 6, 6, 'H'); fill(4, 4, 17, 17, 'H') }
+  else if (hairStyle === 'long') { fill(0, 4, 7, 16, 'H'); if (sideL) fill(5, 14, 6, 7, 'H'); if (sideR) fill(5, 14, 16, 17, 'H') }
+  else if (hairStyle === 'ponytail') { fill(0, 4, 8, 15, 'H'); if (dir === 'right') fill(5, 14, 6, 7, 'H'); else fill(5, 14, 16, 17, 'H') }
+  else if (hairStyle === 'curly') { fill(0, 3, 6, 17, 'H'); if (sideL) fill(4, 4, 6, 6, 'H'); if (sideR) fill(4, 4, 17, 17, 'H') }
   else { fill(0, 3, 8, 15, 'H'); fill(4, 4, 8, 10, 'H'); fill(4, 4, 13, 15, 'H') } // short, with fringe
   fill(5, 12, 8, 15, 'S')
   // Ears (front view only). A profile shows one ear at most, and at this

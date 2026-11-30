@@ -40,4 +40,30 @@ describe('sprite view rendering', () => {
     expect(right[9][13]).toBe('E')
     expect(right[10][16]).toBe('S')
   })
+  it('side hair hangs down the back of the head in profile views, never in front of the face', () => {
+    // Facing left the face side is cols 6-7, facing right it is 16-17:
+    // no hair pixel may sit there in rows 5-12, or it curtains the face.
+    for (const style of ['long', 'ponytail', 'bob', 'curly'] as const) {
+      for (const dir of ['left', 'right'] as const) {
+        const rows = charPixels(dir, 'idle', style)
+        const front = dir === 'left' ? [6, 7] : [16, 17]
+        for (let r = 5; r <= 12; r++) for (const c of front) expect(rows[r][c]).not.toBe('H')
+      }
+    }
+    // …but the back side still has hair: long hair down the back, and
+    // the ponytail tied there — mirrored, not dropped, per direction.
+    const longLeft = charPixels('left', 'idle', 'long')
+    expect(longLeft.slice(5, 13).join('').includes('H')).toBe(true)
+    expect(longLeft[8].slice(16, 18)).toBe('HH')
+    const longRight = charPixels('right', 'idle', 'long')
+    expect(longRight[8].slice(6, 8)).toBe('HH')
+    const ponyRight = charPixels('right', 'idle', 'ponytail')
+    expect(ponyRight[8].slice(6, 8)).toBe('HH')
+    const ponyLeft = charPixels('left', 'idle', 'ponytail')
+    expect(ponyLeft[8].slice(16, 18)).toBe('HH')
+    // Front and back views are unchanged: both sides frame the face.
+    const front = charPixels('down', 'idle', 'long')
+    expect(front[8].slice(6, 8)).toBe('HH')
+    expect(front[8].slice(16, 18)).toBe('HH')
+  })
 })
