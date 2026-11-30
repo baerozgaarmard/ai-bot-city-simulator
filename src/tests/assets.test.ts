@@ -89,3 +89,19 @@ describe('simulation liveness (idle-bug regression)', () => {
     const e = new SimEngine(5); const acc = { v: 0 }; e.step(1, acc); expect(e.tick).toBe(1); e.step(1, acc); expect(e.tick).toBe(2)
   })
 })
+describe('favicon', () => {
+  it('index.html links a favicon that exists in public/', async () => {
+    // Regression: index.html declared no favicon and public/ held none,
+    // so every page load requested /favicon.ico, got a 404, and logged
+    // "Failed to load resource" in the console on every visit.
+    const fs = await import('node:fs'); const path = await import('node:path')
+    const html = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8')
+    const m = html.match(/<link rel="icon"[^>]*href="([^"]+)"/)
+    expect(m, 'index.html must link a favicon').not.toBeNull()
+    const href = m![1]
+    expect(href.startsWith('/')).toBe(true)
+    const f = path.join(process.cwd(), 'public', href.slice(1))
+    expect(fs.existsSync(f), `${f} must exist`).toBe(true)
+    expect(fs.readFileSync(f, 'utf8')).toContain('<svg')
+  })
+})
