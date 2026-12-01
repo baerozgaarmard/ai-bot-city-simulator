@@ -44,6 +44,21 @@ const COLORS = ['#e11d48', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7', '#ec4899'
 // this list is a malformed agent entry, rejected like any other.
 const AGENT_STATES: readonly AgentState[] = ['Idle', 'Walking', 'Commuting', 'Working', 'Eating', 'Resting', 'Socializing', 'Shopping', 'Waiting', 'Sleeping', 'Conversing']
 
+// The goal each activity target state belongs to, read off pickGoal's
+// candidate list (Work -> Working, Eat -> Eating, ...). Live operation
+// sets goal and _target together in setGoal, so a saved target always
+// agrees with the agent's goal and (outside Walking and the
+// conversation cases) with its state. restore() used to validate the
+// two independently, so a hand-edited save with goal 'Eat' on a
+// Working agent at the office loaded — and complete() then paid the
+// Working reward while logging "completed eat" and recording
+// "Eat at Office Building". A target whose state is not an activity
+// state at all (Idle, Walking, Conversing) is the same class of
+// malformed target: arrive() would set the agent to it, and a
+// Walking target stranded the agent "Walking" in place for the whole
+// saved duration before completing a goal it never arrived at.
+const GOAL_FOR_TARGET_STATE: Record<string, string> = { Working: 'Work', Eating: 'Eat', Resting: 'Rest', Sleeping: 'Sleep', Socializing: 'Socialize', Shopping: 'Shop', Commuting: 'Commute', Waiting: 'Commute' }
+
 // Where each role works, read off the seed table: a role's workplace is
 // the location its seeded agents work at (Chef -> restaurant, Bus
 // Driver -> bus, Barista -> cafe, ...). addAgent used to hardcode
@@ -377,7 +392,10 @@ export class SimEngine {
     // restore repair does for a Walking agent with no route at all,
     // so the next decision tick picks a fresh goal. Live operation
     // never reaches this: setGoal always sets a target with a path.
-    if (!t) { a.state = 'Idle'; a.activity = 'Deciding what to do next'; a.dest = null; a.activityUntil = 0; a.cooldownUntil = 0; return }
+    // The goal display goes with it: goal, intention and thought
+    // still named the dropped target's activity, the same stale
+    // display complete() resets when it leaves an agent Idle.
+    if (!t) { a.state = 'Idle'; a.activity = 'Deciding what to do next'; a.goal = 'Settle in'; a.intention = 'Find a routine'; a.thought = 'Deciding what to do next.'; a.dest = null; a.activityUntil = 0; a.cooldownUntil = 0; return }
     const loc: Location = t.loc
     a.state = t.state; a.activity = t.activity; a.activityUntil = this.simMinutes + t.durationMin; a.thought = `${t.activity} at ${loc.name}.`
     this.log('MOVEMENT', a, loc, `${a.name} arrived at ${loc.name} to ${a.goal.toLowerCase()}.`)
@@ -1038,6 +1056,28 @@ export class SimEngine {
         if (!real) (a as any)._target = undefined
         else (a as any)._target.loc = real
       }
+      // The target must also agree with the agent carrying it (see
+      // GOAL_FOR_TARGET_STATE): goal and target are set together in
+      // setGoal, and arrive() sets the agent's state from the target,
+      // so live operation only ever holds a target whose goal matches
+      // and whose state is the agent's own state — or, for a Walking
+      // agent, the activity it is walking to, and for a Conversing or
+      // post-conversation Idle agent, the Socializing outing a
+      // conversation interrupted. Anything else is a hand-edited
+      // mismatch, and keeping it splits complete() in two: rewards
+      // follow the state while the log, recentActions and goal
+      // clocks follow the goal, so a Working agent with goal 'Eat'
+      // banked a shift's confidence and logged "Eat at Office
+      // Building". Drop the target like any other malformed one; the
+      // phantom-activity and stale-walk repairs below then idle or
+      // re-route the agent so it picks a fresh, consistent goal. A
+      // real save is never touched: its targets always agree.
+      const keptTarget: any = (a as any)._target
+      if (keptTarget) {
+        const goalForState = GOAL_FOR_TARGET_STATE[keptTarget.state as string]
+        const stateAgrees = a.state === keptTarget.state || a.state === 'Walking' || (keptTarget.state === 'Socializing' && (a.state === 'Conversing' || a.state === 'Idle'))
+        if (!goalForState || a.goal !== goalForState || !stateAgrees) (a as any)._target = undefined
+      }
       // Timers are on the simMinutes timeline: live operation only ever
       // sets activityUntil up to 120 minutes out (a full night's sleep)
       // and cooldownUntil up to 5 minutes out (the post-conversation
@@ -1313,6 +1353,31 @@ export class SimEngine {
         a.dest = null
         if (t && (t.state !== 'Socializing' || Math.round(a.pos.x) !== t.loc.entrance.x || Math.round(a.pos.y) !== t.loc.entrance.y)) { (a as any)._target = undefined; a.activityUntil = 0; a.cooldownUntil = 0 }
       } else a.dest = t ? { ...t.loc.entrance } : null
+    }
+    // The repairs above can leave an agent describing an activity it
+    // no longer holds: the phantom-activity repair, the stale-walk
+    // repairs and the Idle target drop all idle the agent (or drop
+    // its target) without touching goal, intention or thought, so a
+    // restored agent stood Idle showing "Goal: Work" and "Working at
+    // Office Building." — indefinitely when the save also held it
+    // paused, since a paused agent never picks the goal that would
+    // overwrite them. That is the stale display complete() and
+    // resetAgent() already reset when they leave an agent Idle; the
+    // restore repairs were the paths that forgot. Normalize the
+    // display to the live invariants: an agent holding a target
+    // carries its goal as its intention (setGoal sets both), and an
+    // agent holding none carries the neutral goal complete() leaves
+    // behind, with the activity/thought pairing the Idle states live
+    // operation produces. A real save is never touched: its agents
+    // already satisfy both.
+    for (const a of this.agents) {
+      const t: any = (a as any)._target
+      if (t) { a.intention = a.goal; continue }
+      a.goal = 'Settle in'; a.intention = 'Find a routine'
+      if (a.state === 'Idle') {
+        if (a.activity !== 'Finished conversation' && a.activity !== 'Reset') a.activity = 'Deciding what to do next'
+        a.thought = a.activity === 'Finished conversation' ? 'Finished conversation.' : a.activity === 'Reset' ? 'Starting over in Smallville.' : 'Deciding what to do next.'
+      } else a.thought = 'Deciding what to do next.'
     }
     // The seed is part of the snapshot (and required by WorldSchema), so
     // loading a save must restore it: without this the engine kept its

@@ -69,6 +69,8 @@ describe('restore() repairs a stale saved path', () => {
     // — a leftover target from the snapshot would disagree with dest
     // and legitimately win the re-route instead.
     ;(alice as any)._target = { loc: { id: 'park', name: 'Central Park', entrance: { x: 10, y: 8 } }, state: 'Socializing', activity: 'Socializing', durationMin: 40 }
+    alice.goal = 'Socialize'
+    alice.intention = 'Socialize'
     alice.activityUntil = e.simMinutes + 40
     alice.path = [{ x: 5, y: 12 }, { x: 4, y: 11 }, { x: 10, y: 8 }]
     alice.state = 'Walking'

@@ -59,7 +59,7 @@ describe('restore() clamps far-future timers to the restored timeline', () => {
     const src = new SimEngine(42)
     const snap: any = src.snapshot()
     const a = snap.agents[0]
-    a.state = 'Eating'; a.activity = 'Eating'
+    a.state = 'Eating'; a.activity = 'Eating'; a.goal = 'Eat'; a.intention = 'Eat'
     a.activityUntil = snap.simMinutes + 1_000_000; a.cooldownUntil = 0
     a.path = []; a.dest = null
     a._target = { loc: { id: 'restaurant', name: 'Restaurant', entrance: { x: 18, y: 5 } }, state: 'Eating', activity: 'Eating', durationMin: 1_000_000 }
