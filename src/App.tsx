@@ -41,7 +41,18 @@ export default function App() {
   // nothing happened, while the save had not worked at all. Load already
   // alerts on failure; Save must too.
   const doSave = async () => { try { await saveWorld(engine.snapshot()); alert('World saved locally (IndexedDB).') } catch { alert('World could not be saved — browser storage is unavailable or blocked.') } }
-  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } engine.restore(s); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
+  // Load must reset the search/filter fields: they name agents, roles and
+  // states of the world that was on screen, and restore() replaces that
+  // world wholesale — so a search for an added agent ('Zed'), a role
+  // filter for a role the save never had, or a state filter for a state
+  // no loaded agent is in left the registry, console and memories
+  // showing 'No agents match' / nothing at all for a world that loaded
+  // fine, with a blank role/state select whose value matched no option.
+  // Only on a successful load: a failed load leaves the current world
+  // — and its filters — untouched. The selection is deliberately not
+  // cleared: selectedAgent() already shows nothing for an id the loaded
+  // world does not have, and keeps the selection when it does.
+  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } engine.restore(s); ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '' }); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
   const doReset = () => { if (window.confirm('Reset the simulation? Unsaved progress will be discarded.')) { window.location.reload() } }
   return (
     <div className="h-dvh w-screen flex flex-col bg-[#0a0a0b] text-gray-100 overflow-hidden">
