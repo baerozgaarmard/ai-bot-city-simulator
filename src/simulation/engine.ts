@@ -1175,8 +1175,27 @@ export class SimEngine {
       // routes always start adjacent to the agent.
       const first = a.path[0]
       const startsAtAgent = !!first && Math.abs(first.x - Math.round(a.pos.x)) + Math.abs(first.y - Math.round(a.pos.y)) <= 1
+      // A route is also stale when consecutive waypoints are not
+      // orthogonally adjacent, even if every waypoint is walkable and
+      // the route starts and ends in the right places: live operation
+      // builds routes with A*, so consecutive waypoints always differ
+      // by exactly one tile, and the movement loop walks the agent in
+      // a straight line to the next waypoint — so a hand-edited save
+      // holding a route that skips tiles sends the agent gliding
+      // diagonally across the map, through whatever is in between: an
+      // agent restored at the north road (10,2) with a two-waypoint
+      // route to (17,5) stood on tile (16,4), an office building tile
+      // no agent should ever occupy. The waypoint, start and end
+      // checks above all passed that route. A real save is never
+      // touched: its routes are A* chains, adjacent throughout.
+      const gapped = a.path.some((p, i) => {
+        if (i === 0) return false
+        const prev = a.path[i - 1]
+        if (!p || typeof p !== 'object' || !prev || typeof prev !== 'object') return false
+        return Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y) !== 1
+      })
       const stale = a.path.some(p => !p || typeof p !== 'object' || !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.y < 0 || p.y >= GRID_H || p.x < 0 || p.x >= GRID_W || !this.grid[p.y][p.x])
-        || !destOk || !endsAtDest || !endsAtTarget || !startsAtAgent
+        || !destOk || !endsAtDest || !endsAtTarget || !startsAtAgent || gapped
       if (!stale) continue
       const goal = targetOk ? targetEntrance : destOk ? dest : null
       const fresh = goal ? astar(this.grid, { x: Math.round(a.pos.x), y: Math.round(a.pos.y) }, goal) : []
