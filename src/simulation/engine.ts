@@ -1122,8 +1122,19 @@ export class SimEngine {
     // residential entrance.
     const homeEntrance = this.locById('residential').entrance
     for (const a of this.agents) {
-      const rx = Math.round(a.pos?.x), ry = Math.round(a.pos?.y)
-      if (Number.isFinite(rx) && Number.isFinite(ry) && ry >= 0 && ry < GRID_H && rx >= 0 && rx < GRID_W && this.grid[ry][rx]) continue
+      // Coerce with Number() before the keep-check, and write the
+      // numbers back: Math.round alone coerces a string coordinate
+      // ('6' -> 6), so a hand-edited save with pos { x: '6', y: 3 }
+      // passed the walkable check with the string still in place —
+      // and the movement loop's a.pos.x + dx / dist * remaining
+      // concatenates strings ('6' + 0.05 = '60.05', then '60-0.05',
+      // then NaN), walking the agent off the map within frames and
+      // leaving it Walking forever at a NaN position. Anything that
+      // does not coerce to a finite number snaps below like a
+      // missing position.
+      const px = Number(a.pos?.x), py = Number(a.pos?.y)
+      const rx = Math.round(px), ry = Math.round(py)
+      if (Number.isFinite(px) && Number.isFinite(py) && ry >= 0 && ry < GRID_H && rx >= 0 && rx < GRID_W && this.grid[ry][rx]) { a.pos = { x: px, y: py }; continue }
       const sx = Number.isFinite(rx) ? Math.max(0, Math.min(GRID_W - 1, rx)) : homeEntrance.x
       const sy = Number.isFinite(ry) ? Math.max(0, Math.min(GRID_H - 1, ry)) : homeEntrance.y
       const seen = new Set([`${sx},${sy}`]); const q: Array<[number, number]> = [[sx, sy]]
