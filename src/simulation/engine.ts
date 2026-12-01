@@ -1280,6 +1280,40 @@ export class SimEngine {
       if (a.state !== 'Walking' || a.path.length) continue
       a.dest = null; (a as any)._target = undefined; a.state = 'Idle'; a.activity = 'Deciding what to do next'; a.activityUntil = 0; a.cooldownUntil = 0
     }
+    // A destination on an agent with no route is the same stale data
+    // the loops above repair for agents with one: they clear an Idle
+    // agent's dest only when dropping a saved route, and re-point a
+    // Walking agent's dest only when re-routing it — so an agent saved
+    // with an empty path kept whatever dest the save held. Live
+    // operation never produces that: complete(), the conversation
+    // release and resetAgent() clear dest when they leave an agent
+    // Idle, and an active agent's dest is always its own entrance
+    // (setGoal sets it, arrive() keeps it, the Socializing resume
+    // restores it). A hand-edited save (or one from an older build)
+    // could therefore restore an Idle agent still showing
+    // "Destination: (10, 8)" while standing still — forever, when the
+    // save also held it paused, since a paused agent never picks the
+    // goal that would overwrite it — and a Working agent at the
+    // office still pointing at the park. An Idle agent's target gets
+    // the same treatment: live operation leaves an Idle agent holding
+    // a target only when a conversation release paused its Socializing
+    // outing, at that location's entrance — so any other target on an
+    // Idle agent (a Working target, or a Socializing one the agent is
+    // not standing at) is stale, and when its window passed during
+    // the cooldown the decision tick completed it where the agent
+    // stood: a phantom "Work at Central Park" for a shift never
+    // worked. Normalize both here; a real save is never touched: its
+    // Idle agents carry no dest, its active agents already point at
+    // their entrance, and its post-conversation Idle agents keep
+    // their Socializing target at the entrance.
+    for (const a of this.agents) {
+      if (a.path.length) continue
+      const t: any = (a as any)._target
+      if (a.state === 'Idle') {
+        a.dest = null
+        if (t && (t.state !== 'Socializing' || Math.round(a.pos.x) !== t.loc.entrance.x || Math.round(a.pos.y) !== t.loc.entrance.y)) { (a as any)._target = undefined; a.activityUntil = 0; a.cooldownUntil = 0 }
+      } else a.dest = t ? { ...t.loc.entrance } : null
+    }
     // The seed is part of the snapshot (and required by WorldSchema), so
     // loading a save must restore it: without this the engine kept its
     // constructor seed (20261028 by default), and a save made after the
