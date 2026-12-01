@@ -562,7 +562,31 @@ export class SimEngine {
         // A paused agent's conversation can still end while it is frozen
         // (see releaseConversation): only the release runs for it — the
         // drains and decisions below still skip paused agents.
-        if (a.paused) { this.releaseConversation(a); continue }
+        // The agent's own timers freeze with it: activityUntil,
+        // cooldownUntil and the goal clocks are absolute simMinutes
+        // timestamps, so without shifting them a pause froze the body
+        // but not the timeline — a Resting agent paused for 600
+        // minutes resumed with its window long past and instantly
+        // banked the +40 rest recovery (energy 20 -> 59 in 3 minutes,
+        // "Rest at Residential District" recorded) without resting a
+        // minute, a paused Working agent collected full shift credit
+        // (+5 confidence) for a shift spent frozen, and the
+        // loneliness/shopping/commuting bonuses accrued through the
+        // whole freeze (10 bonus hours in the same probe), sending
+        // the resumed agent straight out. Shifting each live timer by
+        // the elapsed minute preserves the remaining time exactly, so
+        // resume continues where pause left off. The conversation
+        // timer and the no-repeat windows are deliberately not
+        // shifted: they are shared city time — the partner kept
+        // living while this agent stood frozen — so the release above
+        // still ends a conversation when its timer expires, and a
+        // pair kept apart for 30 city-minutes may talk again.
+        if (a.paused) {
+          if (a.activityUntil > 0) a.activityUntil++
+          if (a.cooldownUntil > 0) a.cooldownUntil++
+          for (const clock of [this.lastSocial, this.lastShop, this.lastCommute]) { const at = clock.get(a.id); if (at !== undefined) clock.set(a.id, at + 1) }
+          this.releaseConversation(a); continue
+        }
         // Hunger rises 0.2/min, not 0.25: the 0.25 rate (+360/day) never
         // balanced against meals — a 30-minute meal removes 50 but the
         // agent keeps getting hungrier for those 30 minutes (+7.5), so
