@@ -1144,8 +1144,30 @@ export class SimEngine {
     // one bad row beats losing the whole save.
     const okMemory = (m: any) => m && typeof m === 'object' && typeof m.id === 'string' && typeof m.type === 'string' && typeof m.summary === 'string' && typeof m.ownerId === 'string' && typeof m.sourceEventId === 'string' && Number.isFinite(m.tick) && Number.isFinite(m.importance) && Array.isArray(m.agentIds)
     const okEvent = (e: any) => e && typeof e === 'object' && typeof e.id === 'string' && typeof e.time === 'string' && typeof e.category === 'string' && typeof e.agentName === 'string' && typeof e.message === 'string'
-    this.memories = Array.isArray(s.memories) ? s.memories.filter(okMemory) : []
-    this.events = Array.isArray(s.events) ? s.events.filter(okEvent) : []
+    // Shape is not the whole live invariant for history either. Live
+    // ids are unique (nid), memories are capped at 1000 with an owner
+    // in the agent list and a tick no later than the engine's own,
+    // and the event log stays bounded at the newest 500 plus the
+    // events live memories reference (see log()). A hand-edited save
+    // broke every part of that at once and loaded: 5,000 events
+    // sharing one id were all "referenced" by 3,000 memories sharing
+    // another, so log()'s pruning kept all 5,000 forever and the
+    // Event Log view rendered 5,000 rows with duplicate React keys;
+    // a memory stamped at tick 999999 outscored every real memory in
+    // relevantMemories permanently (the recency term goes hugely
+    // positive for a future tick); and memories owned by agents who
+    // do not exist inflated the Memories metric with history nobody
+    // lived. Normalize to the live bounds the way the agent repairs
+    // above do — drop what live operation cannot produce, dedupe by
+    // id keeping the newest copy, and re-apply the caps — so a bad
+    // history row degrades to a lost row, never to a broken bound. A
+    // real save is never touched: snapshot() already writes unique
+    // ids, at most 1000 memories owned by its own agents at ticks up
+    // to its own, and events inside the same retention rule.
+    const dedupeById = (rows: any[]) => { const seen = new Set<string>(); return rows.filter(r => !seen.has(r.id) && (seen.add(r.id), true)) }
+    this.memories = dedupeById((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick)).slice(0, 1000)
+    const referencedEvents = new Set(this.memories.map(m => m.sourceEventId))
+    this.events = dedupeById(Array.isArray(s.events) ? s.events.filter(okEvent) : []).filter((ev: any, i: number) => i < 500 || referencedEvents.has(ev.id))
     this.tick = s.tick; this.simMinutes = s.simMinutes; this.completed = s.completed; this.interactions = s.interactions
     // A save can hold an agent position that is no longer walkable: a
     // hand-edited save, or a save from before a map change moved a
