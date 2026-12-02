@@ -1007,7 +1007,16 @@ export class SimEngine {
       // on arrival instead of resuming — both are normalized here so a
       // hand-edited save with a stale pointer does not reject the whole
       // world the way a missing personality or path must.
-      if (a.dest !== null && (typeof a.dest !== 'object' || !Number.isFinite(a.dest.x) || !Number.isFinite(a.dest.y))) a.dest = null
+      // A destination is a tile (a location entrance), so its
+      // coordinates are integers in live operation — fractional
+      // coordinates exist only in pos, mid-walk. A fractional dest
+      // passed the old finite check and then crashed the stale-route
+      // repair below, which indexes the grid with dest.y:
+      // grid[5.5] is undefined, so grid[5.5][x] threw a TypeError
+      // after this.agents had already been replaced, leaving a
+      // half-loaded world behind a "was not loaded" alert. Drop a
+      // non-integer dest like any other malformed one.
+      if (a.dest !== null && (typeof a.dest !== 'object' || !Number.isInteger(a.dest.x) || !Number.isInteger(a.dest.y))) a.dest = null
       // Recent actions are display-only history, like memories and
       // events — and restore() drops malformed memory/event rows
       // instead of rejecting the world — but the agent check above
@@ -1339,7 +1348,13 @@ export class SimEngine {
         if (!p || typeof p !== 'object' || !prev || typeof prev !== 'object') return false
         return Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y) !== 1
       })
-      const stale = a.path.some(p => !p || typeof p !== 'object' || !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.y < 0 || p.y >= GRID_H || p.x < 0 || p.x >= GRID_W || !this.grid[p.y][p.x])
+      // Waypoints are tiles too, so they are integers in live
+      // operation (A* chains) — a fractional y passed the old finite
+      // check and crashed this very grid lookup (grid[3.5] is
+      // undefined), the same half-loaded-world throw the dest repair
+      // above closes. A non-integer waypoint makes the route stale,
+      // so it is re-routed below like any other stale route.
+      const stale = a.path.some(p => !p || typeof p !== 'object' || !Number.isInteger(p.x) || !Number.isInteger(p.y) || p.y < 0 || p.y >= GRID_H || p.x < 0 || p.x >= GRID_W || !this.grid[p.y][p.x])
         || !destOk || !endsAtDest || !endsAtTarget || !startsAtAgent || gapped
       if (!stale) continue
       const goal = targetOk ? targetEntrance : destOk ? dest : null
