@@ -59,6 +59,23 @@ const AGENT_STATES: readonly AgentState[] = ['Idle', 'Walking', 'Commuting', 'Wo
 // saved duration before completing a goal it never arrived at.
 const GOAL_FOR_TARGET_STATE: Record<string, string> = { Working: 'Work', Eating: 'Eat', Resting: 'Rest', Sleeping: 'Sleep', Socializing: 'Socialize', Shopping: 'Shop', Commuting: 'Commute', Waiting: 'Commute' }
 
+// The locations each activity target state can happen at, read off
+// pickGoal's candidate list (Eat -> restaurant/cafe, Rest/Sleep ->
+// residential, Socialize -> park/cafe, Shop -> shop, Commute ->
+// bus). Working is per-agent — its location is the agent's own
+// workplace — so it is checked against a.workplace instead of this
+// list. restore() used to canonicalize a saved target's location
+// object by id without checking the location suits the activity,
+// so a hand-edited save with a Working target at Central Park on an
+// office worker loaded: the position repair then stood the agent on
+// the park entrance to match its target, and complete() logged
+// "Work at Central Park" and banked the shift's confidence for a
+// shift at a place the agent never works — the same phantom
+// completion the missing-target repair closed, reached through the
+// target itself. An Eating target at the office banked a meal's
+// hunger reward there the same way.
+const LOCATIONS_FOR_TARGET_STATE: Record<string, string[]> = { Eating: ['restaurant', 'cafe'], Resting: ['residential'], Sleeping: ['residential'], Socializing: ['park', 'cafe'], Shopping: ['shop'], Commuting: ['bus'], Waiting: ['bus'] }
+
 // Where each role works, read off the seed table: a role's workplace is
 // the location its seeded agents work at (Chef -> restaurant, Bus
 // Driver -> bus, Barista -> cafe, ...). addAgent used to hardcode
@@ -1076,7 +1093,19 @@ export class SimEngine {
       if (keptTarget) {
         const goalForState = GOAL_FOR_TARGET_STATE[keptTarget.state as string]
         const stateAgrees = a.state === keptTarget.state || a.state === 'Walking' || (keptTarget.state === 'Socializing' && (a.state === 'Conversing' || a.state === 'Idle'))
-        if (!goalForState || a.goal !== goalForState || !stateAgrees) (a as any)._target = undefined
+        // The location must agree too (see LOCATIONS_FOR_TARGET_STATE):
+        // goal and state can both match while the activity points at
+        // a place it never happens — Working at the park for an
+        // office worker, Eating at the office — and arrive() /
+        // complete() would then run the activity there. Drop such a
+        // target the same way; the phantom-activity and stale-walk
+        // repairs below idle or re-route the agent so it picks a
+        // fresh goal at a place the activity belongs. A real save is
+        // never touched: pickGoal only ever builds targets at these
+        // locations, and a Working target always names the agent's
+        // workplace.
+        const locAgrees = keptTarget.state === 'Working' ? keptTarget.loc.id === a.workplace : (LOCATIONS_FOR_TARGET_STATE[keptTarget.state as string] ?? []).includes(keptTarget.loc.id)
+        if (!goalForState || a.goal !== goalForState || !stateAgrees || !locAgrees) (a as any)._target = undefined
       }
       // Timers are on the simMinutes timeline: live operation only ever
       // sets activityUntil up to 120 minutes out (a full night's sleep)
