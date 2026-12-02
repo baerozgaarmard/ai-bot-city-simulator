@@ -1171,8 +1171,34 @@ export class SimEngine {
       // agents already stand on their entrance.
       const ACTIVITY_STATES = ['Working', 'Eating', 'Resting', 'Sleeping', 'Socializing', 'Shopping', 'Commuting', 'Waiting']
       const liveTarget: any = (a as any)._target
-      if (ACTIVITY_STATES.includes(a.state) && !liveTarget) {
-        a.state = 'Idle'; a.activity = 'Deciding what to do next'; a.dest = null; a.activityUntil = 0; a.cooldownUntil = 0
+      // An activity state whose window has already passed is the same
+      // phantom with a target attached: live operation only ever holds
+      // an activity state with a future integer window — arrive() sets
+      // activityUntil a whole number of minutes out, and the decision
+      // tick completes the activity in the same tick the window is
+      // reached, so no snapshot can catch one expired (0 violations in
+      // a 3,000-minute probe across all 24 agents). The timer clamp
+      // above bounds the window from above but not from below, so a
+      // hand-edited save with a Working agent's activityUntil at or
+      // before simMinutes loaded — and the first decision tick
+      // completed the shift it never worked: +5 confidence banked and
+      // "Work at Office Building" recorded within 3 minutes of the
+      // load (completed 81 -> 82 in the probe; a Socializing agent
+      // completed the same way). A Resting or Eating agent reaches
+      // the same complete() call, banking its +40 energy or -50
+      // hunger, and a fractional window (simMinutes + 0.5, which live
+      // integer timelines never produce) completed on the next tick
+      // too. Drop the activity — target included, so a Socializing
+      // phantom cannot be completed through the Idle-resume path the
+      // way a genuine post-conversation outing is — and let the agent
+      // pick a fresh goal. A real save is never touched: its activity
+      // windows are always future integers, and its one live expired
+      // case (an Idle agent whose Socializing window passed during
+      // the post-conversation cooldown) is not an activity state, so
+      // it still completes below.
+      const windowLive = Number.isInteger(a.activityUntil) && a.activityUntil > s.simMinutes
+      if (ACTIVITY_STATES.includes(a.state) && (!liveTarget || !windowLive)) {
+        a.state = 'Idle'; a.activity = 'Deciding what to do next'; a.dest = null; a.activityUntil = 0; a.cooldownUntil = 0; (a as any)._target = undefined
       } else if (ACTIVITY_STATES.includes(a.state) && liveTarget && (Math.round(a.pos?.x ?? NaN) !== liveTarget.loc.entrance.x || Math.round(a.pos?.y ?? NaN) !== liveTarget.loc.entrance.y)) {
         a.pos = { x: liveTarget.loc.entrance.x, y: liveTarget.loc.entrance.y }
       }
