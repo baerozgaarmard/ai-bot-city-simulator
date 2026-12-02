@@ -1180,7 +1180,7 @@ export class SimEngine {
     // in render too. Drop malformed rows instead of rejecting the
     // world: a memory or event is history, not live state, and losing
     // one bad row beats losing the whole save.
-    const okMemory = (m: any) => m && typeof m === 'object' && typeof m.id === 'string' && typeof m.type === 'string' && typeof m.summary === 'string' && typeof m.ownerId === 'string' && typeof m.sourceEventId === 'string' && Number.isFinite(m.tick) && Number.isFinite(m.importance) && Array.isArray(m.agentIds)
+    const okMemory = (m: any) => m && typeof m === 'object' && typeof m.id === 'string' && typeof m.type === 'string' && typeof m.summary === 'string' && typeof m.ownerId === 'string' && typeof m.sourceEventId === 'string' && Number.isFinite(m.tick) && Number.isFinite(m.importance) && Number.isFinite(m.valence) && Array.isArray(m.agentIds)
     const okEvent = (e: any) => e && typeof e === 'object' && typeof e.id === 'string' && typeof e.time === 'string' && typeof e.category === 'string' && typeof e.agentName === 'string' && typeof e.message === 'string'
     // Shape is not the whole live invariant for history either. Live
     // ids are unique (nid), memories are capped at 1000 with an owner
@@ -1202,8 +1202,18 @@ export class SimEngine {
     // real save is never touched: snapshot() already writes unique
     // ids, at most 1000 memories owned by its own agents at ticks up
     // to its own, and events inside the same retention rule.
+    // The scoring fields get the same treatment: live operation only
+    // writes importance 5 or 7 and valence 1, but relevantMemories
+    // scores importance * 10 - age * 0.2, so a forged importance of
+    // 1,000,000 topped relevance permanently (10,000,000 points decays
+    // by 0.2 a tick — still first after 8,000 ticks) and a negative
+    // one buried its memory forever. Clamp importance to [0, 10] and
+    // valence to [-1, 1] the way the timers above are clamped, so a
+    // forged score decays like a live one instead of hijacking the
+    // agent's most relevant memory. A real save is never touched:
+    // its scores already sit inside those bounds.
     const dedupeById = (rows: any[]) => { const seen = new Set<string>(); return rows.filter(r => !seen.has(r.id) && (seen.add(r.id), true)) }
-    this.memories = dedupeById((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick)).slice(0, 1000)
+    this.memories = dedupeById((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick)).slice(0, 1000).map((m: any) => { m.importance = Math.max(0, Math.min(10, m.importance)); m.valence = Math.max(-1, Math.min(1, m.valence)); return m })
     const referencedEvents = new Set(this.memories.map(m => m.sourceEventId))
     this.events = dedupeById(Array.isArray(s.events) ? s.events.filter(okEvent) : []).filter((ev: any, i: number) => i < 500 || referencedEvents.has(ev.id))
     this.tick = s.tick; this.simMinutes = s.simMinutes; this.completed = s.completed; this.interactions = s.interactions
