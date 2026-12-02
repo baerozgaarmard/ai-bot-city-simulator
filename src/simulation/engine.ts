@@ -391,7 +391,16 @@ export class SimEngine {
     this.addMemory(a, 'episodic', summary, 7, 1, [other.id], loc, ev.id, ['social', loc.id])
     this.addMemory(other, 'episodic', summary, 7, 1, [a.id], loc, ev.id, ['social', loc.id])
     a.relationships[other.id] = Math.min(100, (a.relationships[other.id] ?? 50) + 8); other.relationships[a.id] = Math.min(100, (other.relationships[a.id] ?? 50) + 8)
+    // The relationship memory is mutual, like the episodic pair and the
+    // score increment above: it used to be written for `a` only —
+    // whichever agent triggered the pairing — so the other participant
+    // never remembered the relationship improving, and the inspector's
+    // Recent Memories told the story from one side only. In a
+    // 6,000-minute probe all 110 relationship memories were one-sided
+    // (110/110 without a mirror), against 220 episodic memories —
+    // exactly two per conversation.
     this.addMemory(a, 'relationship', `Relationship with ${other.name} improved after talking at ${loc.name}.`, 5, 1, [other.id], loc, ev.id, ['relationship'])
+    this.addMemory(other, 'relationship', `Relationship with ${a.name} improved after talking at ${loc.name}.`, 5, 1, [a.id], loc, ev.id, ['relationship'])
   }
   private arrive(a: Agent) {
     const t: any = (a as any)._target
