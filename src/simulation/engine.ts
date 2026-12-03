@@ -1081,6 +1081,22 @@ export class SimEngine {
       // Idle, no goal, no drain, nothing ever unpausing it. Live
       // operation only ever writes a boolean, so coerce to one.
       a.paused = a.paused === true
+      // Relationships are a plain object keyed by agent id in live
+      // operation — tryPair writes a.relationships[other.id] — but an
+      // array passes the typeof check above, and a hand-edited save
+      // with relationships: [] loaded with the array in place. The
+      // scores still worked live (a named property on an array reads
+      // back fine), so conversations formed relationships and the
+      // inspector showed them — but snapshot()'s JSON round-trip
+      // drops named properties on arrays, so the next save wrote []
+      // and every relationship formed since the load silently
+      // vanished (90 live entries, 0 after a save/reload cycle in a
+      // probe). An array's own entries are index-keyed and can never
+      // name an agent, so replace it with the empty plain object
+      // live operation starts from, the way the other repairable
+      // fields above are normalized. A real save is never touched:
+      // snapshot() only ever writes the plain object.
+      if (Array.isArray(a.relationships)) a.relationships = {}
       for (const [id, v] of Object.entries(a.relationships)) {
         if (Number.isFinite(v)) a.relationships[id] = clamp100(v as number); else delete a.relationships[id]
       }
