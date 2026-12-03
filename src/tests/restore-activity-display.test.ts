@@ -78,6 +78,19 @@ describe('restore() normalizes activity and thought for target-holding agents', 
     saved.state = 'Conversing'
     saved.activity = 'Sleeping'
     saved.thought = 'Sleeping at home.'
+    // Conversing agents come in pairs, so stage the partner too: a
+    // lone Conversing agent is normalized to Socializing at load
+    // (see restore-lone-conversing.test.ts) and would not exercise
+    // the Conversing display derivation this test covers.
+    const partner = s.agents.find((a: any) => a.id !== soc.id)
+    partner.pos = { ...saved.pos }
+    partner.state = 'Conversing'
+    partner.goal = 'Socialize'
+    partner.path = []
+    partner.dest = { ...target.loc.entrance }
+    partner.activityUntil = saved.activityUntil
+    partner.cooldownUntil = 0
+    partner._target = JSON.parse(JSON.stringify(target))
     e.restore(s)
     const restored = e.agents.find(a => a.id === soc.id)!
     expect(restored.state).toBe('Conversing')

@@ -1683,6 +1683,55 @@ export class SimEngine {
         }
       }
     }
+    // Conversing agents come in pairs: tryPair is the only writer of
+    // the state and it always sets both participants together, at the
+    // same entrance, each holding the Socializing target the
+    // conversation interrupted — so a saved Conversing agent with no
+    // partner beside it can only come from a hand-edited save. The
+    // repairs above never looked at the state (the phantom-activity
+    // repair covers the activity states, and Conversing is not one),
+    // so a lone Conversing agent loaded as-is and the release guard
+    // then treated a conversation that never happened as finished:
+    // with its Socializing window already passed it banked the
+    // completion on the first tick ("Socialize at Central Park"
+    // recorded, completed +1) — the phantom completion the
+    // expired-window repair closed for Socializing agents, reached
+    // through the one state that repair must exempt because a real
+    // conversation can outlive its window — and a paused one sat
+    // displaying "Finished conversation" indefinitely. A genuine
+    // pair is exactly two Conversing agents at one entrance, neither
+    // holding a target that points elsewhere (a target the repairs
+    // above already dropped as malformed does not disqualify the
+    // pair: the two were still standing together talking, and the
+    // guard's release handles a targetless partner without banking
+    // anything); keep those Conversing (the guard releases them next
+    // tick, completing a partner whose window passed mid-chat, as
+    // live operation does) and give them the split window even when
+    // the save carries no convPairs row for them, as a save from
+    // before that field existed does not. A lone one was never in a
+    // conversation: with a live Socializing outing at its entrance
+    // it is simply Socializing alone, and without one it is the
+    // same phantom as an expired activity, dropped to a fresh goal.
+    // A real save is never touched: its Conversing agents are
+    // always genuine pairs.
+    const conversingGroups = new Map<string, Agent[]>()
+    for (const a of this.agents) {
+      if (a.state !== 'Conversing') continue
+      const k = `${Math.round(a.pos.x)},${Math.round(a.pos.y)}`
+      const group = conversingGroups.get(k) ?? []
+      group.push(a); conversingGroups.set(k, group)
+    }
+    for (const a of this.agents) {
+      if (a.state !== 'Conversing') continue
+      const t: any = (a as any)._target
+      const atEntrance = t?.state === 'Socializing' && Math.round(a.pos.x) === t.loc.entrance.x && Math.round(a.pos.y) === t.loc.entrance.y
+      const at = locationAt(a.pos)
+      const group = conversingGroups.get(`${Math.round(a.pos.x)},${Math.round(a.pos.y)}`) ?? []
+      const genuinePair = !!at && group.length === 2 && group.every(o => { const ot: any = (o as any)._target; return !ot || (ot.state === 'Socializing' && ot.loc.entrance.x === at.entrance.x && ot.loc.entrance.y === at.entrance.y) })
+      if (genuinePair) { this.blockRePair(a.id, group.find(o => o !== a)!.id, this.simMinutes + 30); continue }
+      if (atEntrance && Number.isInteger(a.activityUntil) && a.activityUntil > this.simMinutes) { a.state = 'Socializing'; continue }
+      a.state = 'Idle'; a.activity = 'Deciding what to do next'; a.goal = 'Settle in'; a.intention = 'Find a routine'; a.thought = 'Deciding what to do next.'; a.dest = null; a.activityUntil = 0; a.cooldownUntil = 0; (a as any)._target = undefined
+    }
   }
 }
 export const engine = new SimEngine()
