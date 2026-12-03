@@ -76,6 +76,21 @@ const GOAL_FOR_TARGET_STATE: Record<string, string> = { Working: 'Work', Eating:
 // hunger reward there the same way.
 const LOCATIONS_FOR_TARGET_STATE: Record<string, string[]> = { Eating: ['restaurant', 'cafe'], Resting: ['residential'], Sleeping: ['residential'], Socializing: ['park', 'cafe'], Shopping: ['shop'], Commuting: ['bus'], Waiting: ['bus'] }
 
+// The activity text each activity target state carries, read off
+// pickGoal's candidate list (Eat -> 'Eating', Rest -> 'Resting at
+// home', ...). Working is per-location — `Working at ${loc.name}` —
+// so it is built from the canonical location instead of this list.
+// restore() used to canonicalize a saved target's location by id
+// but keep its activity text verbatim, so a hand-edited Working
+// target with activity 'Eating pizza' loaded: arrive() and the
+// Socializing resume copy the target's activity onto the agent, so
+// the inspector showed "Activity: Eating pizza" against state
+// Working for the whole shift — indefinitely while the agent was
+// paused, since a paused agent never completes the activity that
+// would overwrite it. A real save is never touched: pickGoal only
+// ever builds targets with these activity texts.
+const ACTIVITY_FOR_TARGET_STATE: Record<string, string> = { Eating: 'Eating', Resting: 'Resting at home', Sleeping: 'Sleeping', Socializing: 'Socializing', Shopping: 'Shopping', Commuting: 'Waiting for the bus', Waiting: 'Waiting for the bus' }
+
 // Where each role works, read off the seed table: a role's workplace is
 // the location its seeded agents work at (Chef -> restaurant, Bus
 // Driver -> bus, Barista -> cafe, ...). addAgent used to hardcode
@@ -1089,7 +1104,15 @@ export class SimEngine {
       else if (t !== undefined) {
         const real = LOCATIONS.find(l => l.id === t.loc.id)
         if (!real) (a as any)._target = undefined
-        else (a as any)._target.loc = real
+        else {
+          (a as any)._target.loc = real;
+          // The activity text gets the same canonicalization as the
+          // location (see ACTIVITY_FOR_TARGET_STATE): arrive() and
+          // the Socializing resume copy it onto the agent, so a
+          // forged text would otherwise surface as the agent's
+          // activity on arrival even if the display below is fixed.
+          (a as any)._target.activity = t.state === 'Working' ? `Working at ${real.name}` : ACTIVITY_FOR_TARGET_STATE[t.state as string] ?? t.activity
+        }
       }
       // The target must also agree with the agent carrying it (see
       // GOAL_FOR_TARGET_STATE): goal and target are set together in
@@ -1481,9 +1504,26 @@ export class SimEngine {
     // behind, with the activity/thought pairing the Idle states live
     // operation produces. A real save is never touched: its agents
     // already satisfy both.
+    // A target holder's activity and thought are derived the same
+    // way: live operation sets them together with the state and
+    // target (setGoal for a walk, arrive() for an activity, the
+    // conversation release for the post-chat break), so the saved
+    // copies are never trusted — a hand-edited save restored a
+    // Working agent showing "Activity: Eating pizza" and a Walking
+    // agent "Flying over the city" for its whole walk, indefinitely
+    // while paused. The target's own activity text is already
+    // canonical by the repair above, so deriving from it here and
+    // on arrival agree. A real save is never touched: its activity
+    // and thought already match its state and target.
     for (const a of this.agents) {
       const t: any = (a as any)._target
-      if (t) { a.intention = a.goal; continue }
+      if (t) {
+        a.intention = a.goal
+        if (a.state === 'Walking') { a.activity = `Walking to ${t.loc.name}`; a.thought = `Heading to ${t.loc.name} to ${a.goal.toLowerCase()}.` }
+        else if (a.state === 'Idle') { a.activity = 'Finished conversation'; a.thought = 'Finished conversation.' }
+        else { a.activity = t.activity; a.thought = `${t.activity} at ${t.loc.name}.` }
+        continue
+      }
       a.goal = 'Settle in'; a.intention = 'Find a routine'
       if (a.state === 'Idle') {
         if (a.activity !== 'Finished conversation' && a.activity !== 'Reset') a.activity = 'Deciding what to do next'
