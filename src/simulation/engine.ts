@@ -1227,6 +1227,28 @@ export class SimEngine {
       }
     }
     this.agents = s.agents
+    // Relationship keys get the same check memory owners get below.
+    // tryPair is the only writer of relationship scores and it always
+    // writes both participants together — the same +8 from the same
+    // 50 default — so a live entry always names another agent in the
+    // list and is mirrored by an equal entry on that agent. The
+    // per-agent repair above clamped the scores but never looked at
+    // the keys, so a hand-edited save loaded with a relationship to
+    // an agent who does not exist, a relationship with the agent
+    // itself, and one-sided scores the partner's inspector
+    // contradicted with "No relationships yet" — all permanent,
+    // because nothing ever prunes the map, and a later conversation
+    // only widens a one-sided gap (74 -> 82 against a fresh 58).
+    // Drop entries live operation cannot produce; a real save is
+    // never touched: its entries already mirror. This runs after
+    // the agent loop because a key can name an agent later in the
+    // list, which the per-agent pass has not seen yet.
+    for (const a of this.agents) {
+      for (const [id, v] of Object.entries(a.relationships)) {
+        const other = this.agents.find(x => x.id === id)
+        if (!other || other === a || other.relationships[a.id] !== v) delete a.relationships[id]
+      }
+    }
     // Memories and events are z.any() in WorldSchema, so a hand-edited
     // save can hold a null (or otherwise malformed) entry that passes
     // validation: the agent check above does not cover them. log()'s

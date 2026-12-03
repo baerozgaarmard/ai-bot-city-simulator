@@ -22,14 +22,19 @@ describe('restore() clamps out-of-range stats', () => {
     a0.energy = 500; a0.hunger = -50; a0.mood = 999; a0.confidence = -20
     a0.personality.sociability = 500; a0.personality.curiosity = -100
     a0.sociability = 500
-    a0.relationships = { someone: 999, nobody: Number.NaN }
+    // A real mirrored pair, so the clamp assertion survives the
+    // relationship-key repair (restore-relationships.test.ts): the
+    // 999 clamps to 100, matching the mirror, and the NaN entry
+    // names no agent and is dropped either way.
+    a0.relationships = { [snap.agents[1].id]: 999, nobody: Number.NaN }
+    snap.agents[1].relationships = { [a0.id]: 100 }
     const e = new SimEngine(7)
     e.restore(snap)
     const a = e.agents[0]
     expect(a.energy).toBe(100); expect(a.hunger).toBe(0); expect(a.mood).toBe(100); expect(a.confidence).toBe(0)
     expect(a.personality.sociability).toBe(100); expect(a.personality.curiosity).toBe(0)
     expect(a.sociability).toBe(100)
-    expect(a.relationships).toEqual({ someone: 100 })
+    expect(a.relationships).toEqual({ [snap.agents[1].id]: 100 })
     // And the values stay in range as the world runs: before the fix
     // energy was still 350 after 600 minutes of drain.
     drive(e, 600)
