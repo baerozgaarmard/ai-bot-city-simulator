@@ -1419,6 +1419,28 @@ export class SimEngine {
         if (!p || typeof p !== 'object' || !prev || typeof prev !== 'object') return false
         return Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y) !== 1
       })
+      // A route is also stale when it revisits a tile, even if every
+      // waypoint is walkable, adjacent to its neighbours, and the
+      // route starts and ends in the right places: live operation
+      // builds routes with A*, so a route is a shortest path and
+      // never visits a tile twice. The checks above all passed a
+      // hand-edited route that paced between two tiles 1,500 times
+      // before heading to the office — 3,015 waypoints against the
+      // 15-tile A* route — so the restored agent walked back and
+      // forth at its home tile for 300 sim-minutes, 101 of them at
+      // zero energy: the exhaustion interrupt never fires while a
+      // path is non-empty, so the loop stranded it Walking instead
+      // of letting it arrive, work, or rest. A tile visited twice
+      // makes the route stale, so it is re-routed below like any
+      // other stale route. A real save is never touched: its routes
+      // are A* chains, each tile visited at most once.
+      const seenTiles = new Set<string>()
+      const loops = a.path.some(p => {
+        if (!p || typeof p !== 'object') return false
+        const k = `${p.x},${p.y}`
+        if (seenTiles.has(k)) return true
+        seenTiles.add(k); return false
+      })
       // Waypoints are tiles too, so they are integers in live
       // operation (A* chains) — a fractional y passed the old finite
       // check and crashed this very grid lookup (grid[3.5] is
@@ -1426,7 +1448,7 @@ export class SimEngine {
       // above closes. A non-integer waypoint makes the route stale,
       // so it is re-routed below like any other stale route.
       const stale = a.path.some(p => !p || typeof p !== 'object' || !Number.isInteger(p.x) || !Number.isInteger(p.y) || p.y < 0 || p.y >= GRID_H || p.x < 0 || p.x >= GRID_W || !this.grid[p.y][p.x])
-        || !destOk || !endsAtDest || !endsAtTarget || !startsAtAgent || gapped
+        || !destOk || !endsAtDest || !endsAtTarget || !startsAtAgent || gapped || loops
       if (!stale) continue
       const goal = targetOk ? targetEntrance : destOk ? dest : null
       const fresh = goal ? astar(this.grid, { x: Math.round(a.pos.x), y: Math.round(a.pos.y) }, goal) : []
