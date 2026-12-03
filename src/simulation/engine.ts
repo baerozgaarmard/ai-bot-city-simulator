@@ -1568,6 +1568,42 @@ export class SimEngine {
     // Clearing matches a fresh page load, where the guard releases
     // restored Conversing agents on the next tick.
     this.conv.clear()
+    // The saved clock rows get the same drop-don't-trust treatment as
+    // the history rows above. The old loops destructured each row
+    // unchecked, so a malformed row (a null where a pair belongs)
+    // threw a TypeError here — after this.agents and the counters
+    // had already been replaced, leaving a half-loaded world behind
+    // the "was not loaded" alert, the failure the up-front agent
+    // validation exists to prevent. And the timestamp checks only
+    // bounded the clocks from above: WorldSchema's z.number()
+    // accepts negatives, fractions and -Infinity, so a hand-edited
+    // save with lastSocial -100000 loaded and handed the agent the
+    // maximum +45 loneliness bonus at once (the bonus is
+    // simMinutes - at, capped) — the city-wide rush the comments
+    // below claim a load never triggers, reached from below instead
+    // of above; -Infinity even broke the next save, since
+    // snapshot()'s JSON round-trip turns it into null and the
+    // schema then refuses the save. Ghost ids (agents who do not
+    // exist) and self-pairs in the no-repeat windows were kept the
+    // same way, re-saved forever. Live operation only ever writes
+    // whole-minute timestamps on this timeline, keyed by live
+    // agents, with no-repeat windows between two different live
+    // agents — so keep only rows of that shape and drop the rest
+    // like malformed history rows. A real save is never touched.
+    const restoreClock = (rows: any, clock: Map<string, number>) => {
+      clock.clear()
+      if (Array.isArray(rows)) {
+        for (const row of rows) {
+          if (!Array.isArray(row)) continue
+          const [id, at] = row
+          if (typeof id === 'string' && seenIds.has(id) && Number.isInteger(at) && at >= 0 && at <= this.simMinutes) clock.set(id, at)
+        }
+      }
+      // Agents with no surviving entry — a save from before the
+      // field existed, or a dropped row — start at the load, not
+      // at "never", so the load does not max everyone's bonus.
+      for (const a of this.agents) if (!clock.has(a.id)) clock.set(a.id, this.simMinutes)
+    }
     // Restore the no-repeat windows from the snapshot, keeping only
     // entries on the restored timeline (a real save can only hold
     // expiries up to 30 minutes past its simMinutes; anything else is
@@ -1577,64 +1613,33 @@ export class SimEngine {
     // immediately after the load.
     this.lastTalk.clear()
     if (Array.isArray(s.lastTalk)) {
-      for (const [id, entries] of s.lastTalk) {
-        if (!Array.isArray(entries)) continue
-        const m = new Map<string, number>()
-        for (const [other, until] of entries) {
-          if (typeof other === 'string' && typeof until === 'number' && until > this.simMinutes && until <= this.simMinutes + 30) m.set(other, until)
+      for (const row of s.lastTalk) {
+        if (!Array.isArray(row)) continue
+        const [id, entries] = row
+        if (typeof id !== 'string' || !seenIds.has(id) || !Array.isArray(entries)) continue
+        for (const entry of entries) {
+          if (!Array.isArray(entry)) continue
+          const [other, until] = entry
+          if (typeof other === 'string' && other !== id && seenIds.has(other) && Number.isInteger(until) && until > this.simMinutes && until <= this.simMinutes + 30) this.blockRePair(id, other, until)
         }
-        if (m.size) this.lastTalk.set(id, m)
       }
     }
-    // Restore the loneliness clock from the snapshot, keeping only
-    // timestamps on the restored timeline (a save can only hold a time
-    // up to its own simMinutes; anything later is stale or hand-edited
-    // and is dropped, so the agent starts from "just socialized" rather
-    // than from a maxed bonus). Saves from before this field simply have
-    // no entry, and pickGoal treats a missing entry as "just
-    // socialized", so a load never triggers a city-wide social rush.
-    this.lastSocial.clear()
-    if (Array.isArray(s.lastSocial)) {
-      for (const [id, at] of s.lastSocial) {
-        if (typeof id === 'string' && typeof at === 'number' && at <= this.simMinutes) this.lastSocial.set(id, at)
-      }
-    }
-    // Agents from a save made before this field existed have no entry:
-    // start their clock at the load, not at "never socialized", so the
-    // load does not max everyone's bonus at once (see snapshot()).
-    for (const a of this.agents) if (!this.lastSocial.has(a.id)) this.lastSocial.set(a.id, this.simMinutes)
-    // Restore the shopping clock from the snapshot, with the same
-    // validation as the loneliness clock: timestamps on the restored
-    // timeline only, and agents with no entry start at the load, not
-    // at "never shopped", so a load never triggers a city-wide rush
-    // to the Corner Shop.
-    this.lastShop.clear()
-    if (Array.isArray(s.lastShop)) {
-      for (const [id, at] of s.lastShop) {
-        if (typeof id === 'string' && typeof at === 'number' && at <= this.simMinutes) this.lastShop.set(id, at)
-      }
-    }
-    for (const a of this.agents) if (!this.lastShop.has(a.id)) this.lastShop.set(a.id, this.simMinutes)
-    // Restore the commuting clock from the snapshot, with the same
-    // validation as the shopping clock: timestamps on the restored
-    // timeline only, and agents with no entry start at the load, not
-    // at "never commuted", so a load never triggers a city-wide rush
-    // to the bus stop at the next rush hour.
-    this.lastCommute.clear()
-    if (Array.isArray(s.lastCommute)) {
-      for (const [id, at] of s.lastCommute) {
-        if (typeof id === 'string' && typeof at === 'number' && at <= this.simMinutes) this.lastCommute.set(id, at)
-      }
-    }
-    for (const a of this.agents) if (!this.lastCommute.has(a.id)) this.lastCommute.set(a.id, this.simMinutes)
+    // Restore the loneliness, shopping and commuting clocks: only
+    // timestamps on the restored timeline survive, so a load never
+    // triggers a city-wide rush to socialize, shop or commute.
+    restoreClock(s.lastSocial, this.lastSocial)
+    restoreClock(s.lastShop, this.lastShop)
+    restoreClock(s.lastCommute, this.lastCommute)
     // the guard releases both on the next tick — so treat the load as
     // the moment they split: give them the same 30-minute no-repeat
     // window a natural release sets. Without this the pair could
     // re-pick Socialize at the same entrance after the 5-minute
     // cooldown and pair again, looking like one endless conversation.
     if (Array.isArray(s.convPairs)) {
-      for (const [a, b] of s.convPairs) {
-        if (typeof a === 'string' && typeof b === 'string') {
+      for (const row of s.convPairs) {
+        if (!Array.isArray(row)) continue
+        const [a, b] = row
+        if (typeof a === 'string' && typeof b === 'string' && a !== b && seenIds.has(a) && seenIds.has(b)) {
           this.blockRePair(a, b, this.simMinutes + 30)
           this.blockRePair(b, a, this.simMinutes + 30)
         }
