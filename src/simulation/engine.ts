@@ -102,6 +102,11 @@ const ACTIVITY_FOR_TARGET_STATE: Record<string, string> = { Eating: 'Eating', Re
 // back to the office.
 const WORKPLACE_BY_ROLE: Record<string, string> = {}
 for (const [, role, , , , , , work] of SEED_AGENTS) WORKPLACE_BY_ROLE[role] ??= work
+// Every workplace the seed table gives a role, for restore(): Student
+// legitimately has two (Charlie park, Yusuf cafe), so a restored
+// Student may keep either, while every other role has exactly one.
+const WORKPLACES_BY_ROLE: Record<string, string[]> = {}
+for (const [, role, , , , , , work] of SEED_AGENTS) { const list = WORKPLACES_BY_ROLE[role] ??= []; if (!list.includes(work)) list.push(work) }
 
 // Role spellings are matched case-insensitively: the Add Agent form
 // takes free text, so 'chef' or 'BUS DRIVER' missed the verbatim
@@ -1050,6 +1055,28 @@ export class SimEngine {
       // this form.
       a.name = a.name.trim()
       a.role = canonicalRole(a.role)
+      // The workplace gets the same agreement check the target's
+      // location gets below, against the role instead of the saved
+      // field: live operation only ever assigns a workplace from the
+      // role (the seed table, or addAgent's WORKPLACE_BY_ROLE with
+      // the office fallback for unknown roles), but restore() trusted
+      // the saved workplace verbatim — and the Working-target check
+      // compares the target against that same field, so a save
+      // forging both (workplace 'park' plus a Working target at
+      // Central Park on a Software Developer) carried the target
+      // past the check and banked the shift there, the phantom
+      // completion that check exists to prevent. A forged workplace
+      // alone was permanent the same way: a Chef restored with
+      // workplace 'office' worked at the Office Building for the
+      // rest of the session, the wrong-workplace behaviour addAgent's
+      // role lookup fixed for new agents. Normalize to the role's
+      // workplace (Student keeps either of its two seed workplaces);
+      // the target check below then drops a Working target that no
+      // longer agrees, and the phantom-activity repair idles the
+      // agent to pick a fresh goal. A real save is never touched:
+      // its workplaces already come from the role.
+      const roleWorkplaces = WORKPLACES_BY_ROLE[a.role] ?? ['office']
+      if (!roleWorkplaces.includes(a.workplace)) a.workplace = roleWorkplaces[0]
       // A malformed destination or activity target is repairable, not
       // fatal: a bad dest is display-only (the engine only ever writes
       // it), and a bad _target just means the agent picks a fresh goal
