@@ -1734,14 +1734,26 @@ export class SimEngine {
     // window a natural release sets. Without this the pair could
     // re-pick Socialize at the same entrance after the 5-minute
     // cooldown and pair again, looking like one endless conversation.
+    // A convPairs row only describes a real split when both agents are
+    // actually Conversing at one entrance: snapshot() writes rows from
+    // the live conv map, whose members are always Conversing together
+    // at an entrance, so a row naming agents in any other state (or at
+    // different entrances) is forged or stale — and the old loop
+    // trusted it anyway, blocking a pair that never talked from
+    // pairing for 30 minutes after the load. Valid rows also name the
+    // partners for the pairing repair below.
+    const savedPair = new Map<string, string>()
     if (Array.isArray(s.convPairs)) {
       for (const row of s.convPairs) {
         if (!Array.isArray(row)) continue
         const [a, b] = row
-        if (typeof a === 'string' && typeof b === 'string' && a !== b && seenIds.has(a) && seenIds.has(b)) {
-          this.blockRePair(a, b, this.simMinutes + 30)
-          this.blockRePair(b, a, this.simMinutes + 30)
-        }
+        if (typeof a !== 'string' || typeof b !== 'string' || a === b) continue
+        const aa = this.agents.find(x => x.id === a), bb = this.agents.find(x => x.id === b)
+        if (!aa || !bb || aa.state !== 'Conversing' || bb.state !== 'Conversing') continue
+        if (Math.round(aa.pos.x) !== Math.round(bb.pos.x) || Math.round(aa.pos.y) !== Math.round(bb.pos.y) || !locationAt(aa.pos)) continue
+        savedPair.set(a, b); savedPair.set(b, a)
+        this.blockRePair(a, b, this.simMinutes + 30)
+        this.blockRePair(b, a, this.simMinutes + 30)
       }
     }
     // Conversing agents come in pairs: tryPair is the only writer of
@@ -1760,7 +1772,7 @@ export class SimEngine {
     // through the one state that repair must exempt because a real
     // conversation can outlive its window — and a paused one sat
     // displaying "Finished conversation" indefinitely. A genuine
-    // pair is exactly two Conversing agents at one entrance, neither
+    // conversation is two Conversing agents at one entrance, neither
     // holding a target that points elsewhere (a target the repairs
     // above already dropped as malformed does not disqualify the
     // pair: the two were still standing together talking, and the
@@ -1769,12 +1781,24 @@ export class SimEngine {
     // tick, completing a partner whose window passed mid-chat, as
     // live operation does) and give them the split window even when
     // the save carries no convPairs row for them, as a save from
-    // before that field existed does not. A lone one was never in a
-    // conversation: with a live Socializing outing at its entrance
-    // it is simply Socializing alone, and without one it is the
-    // same phantom as an expired activity, dropped to a fresh goal.
-    // A real save is never touched: its Conversing agents are
-    // always genuine pairs.
+    // before that field existed does not. Two conversations can
+    // share one entrance — every Socializing agent stands on the
+    // entrance tile itself, so a second pair forms beside the first
+    // (seed 42 holds four Conversing agents at Central Park 760
+    // minutes in) — and the old "group of exactly two" test treated
+    // all four as lone: both real conversations dissolved at load,
+    // the split window blocked only the original partners, and the
+    // pairing retry then cross-paired the strangers within minutes,
+    // manufacturing interactions, memories and relationship boosts
+    // no conversation earned. Pair the compatible agents at each
+    // entrance instead — honouring the saved convPairs partners
+    // first, then pairing the rest in order for saves from before
+    // that field — and only an agent left without a partner is
+    // lone. A lone one was never in a conversation: with a live
+    // Socializing outing at its entrance it is simply Socializing
+    // alone, and without one it is the same phantom as an expired
+    // activity, dropped to a fresh goal. A real save is never
+    // touched: its Conversing agents are always genuine pairs.
     const conversingGroups = new Map<string, Agent[]>()
     for (const a of this.agents) {
       if (a.state !== 'Conversing') continue
@@ -1782,14 +1806,30 @@ export class SimEngine {
       const group = conversingGroups.get(k) ?? []
       group.push(a); conversingGroups.set(k, group)
     }
+    // Pair compatible Conversing agents at each entrance (see above):
+    // compatible means standing at the entrance with no target, or a
+    // Socializing target at that entrance. Saved convPairs partners
+    // pair first; the rest pair in list order.
+    const partnerOf = new Map<string, string>()
+    for (const group of conversingGroups.values()) {
+      const at = locationAt(group[0].pos)
+      if (!at) continue
+      const compatible = group.filter(o => { const ot: any = (o as any)._target; return !ot || (ot.state === 'Socializing' && ot.loc.entrance.x === at.entrance.x && ot.loc.entrance.y === at.entrance.y) })
+      const pairUp = (x: Agent, y: Agent) => { partnerOf.set(x.id, y.id); partnerOf.set(y.id, x.id) }
+      for (const o of compatible) {
+        if (partnerOf.has(o.id)) continue
+        const saved = compatible.find(p => p.id === savedPair.get(o.id) && !partnerOf.has(p.id))
+        if (saved) pairUp(o, saved)
+      }
+      const rest = compatible.filter(o => !partnerOf.has(o.id))
+      for (let i = 0; i + 1 < rest.length; i += 2) pairUp(rest[i], rest[i + 1])
+    }
     for (const a of this.agents) {
       if (a.state !== 'Conversing') continue
       const t: any = (a as any)._target
       const atEntrance = t?.state === 'Socializing' && Math.round(a.pos.x) === t.loc.entrance.x && Math.round(a.pos.y) === t.loc.entrance.y
-      const at = locationAt(a.pos)
-      const group = conversingGroups.get(`${Math.round(a.pos.x)},${Math.round(a.pos.y)}`) ?? []
-      const genuinePair = !!at && group.length === 2 && group.every(o => { const ot: any = (o as any)._target; return !ot || (ot.state === 'Socializing' && ot.loc.entrance.x === at.entrance.x && ot.loc.entrance.y === at.entrance.y) })
-      if (genuinePair) { this.blockRePair(a.id, group.find(o => o !== a)!.id, this.simMinutes + 30); continue }
+      const partner = partnerOf.get(a.id)
+      if (partner) { this.blockRePair(a.id, partner, this.simMinutes + 30); continue }
       if (atEntrance && Number.isInteger(a.activityUntil) && a.activityUntil > this.simMinutes) { a.state = 'Socializing'; continue }
       a.state = 'Idle'; a.activity = 'Deciding what to do next'; a.goal = 'Settle in'; a.intention = 'Find a routine'; a.thought = 'Deciding what to do next.'; a.dest = null; a.activityUntil = 0; a.cooldownUntil = 0; (a as any)._target = undefined
     }

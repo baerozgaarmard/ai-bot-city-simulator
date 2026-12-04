@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { SimEngine } from '../simulation/engine'
+import { LOCATIONS } from '../simulation/map'
 
 const drive = (e: SimEngine, minutes: number) => {
   const acc = { v: 0 }
@@ -80,6 +81,15 @@ describe('restore() validates saved goal-clock rows', () => {
       [a0, [[a0, until], ['ghost-999', until], [a1, until]]],
     ]
     snap.convPairs = [[a0, a0], ['ghost-999', a1], [a1, a2]]
+    // The [a1, a2] row is the real pair: snapshot() only writes a
+    // convPairs row for agents mid-conversation together, so stage
+    // them Conversing at one entrance the way a real save holds them.
+    const park = LOCATIONS.find(l => l.id === 'park')!
+    for (const ag of [snap.agents[1], snap.agents[2]]) {
+      ag.pos = { ...park.entrance }; ag.state = 'Conversing'; ag.goal = 'Socialize'; ag.activity = 'Socializing'; ag.path = []; ag.dest = { ...park.entrance }
+      ag.activityUntil = snap.simMinutes + 30; ag.cooldownUntil = 0
+      ag._target = { loc: park, state: 'Socializing', activity: 'Socializing', durationMin: 40 }
+    }
     const e = new SimEngine(7)
     e.restore(snap)
     const out: any = e.snapshot()
