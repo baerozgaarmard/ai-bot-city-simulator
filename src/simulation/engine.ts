@@ -99,6 +99,26 @@ const LOCATIONS_FOR_TARGET_STATE: Record<string, string[]> = { Eating: ['restaur
 // ever builds targets with these activity texts.
 const ACTIVITY_FOR_TARGET_STATE: Record<string, string> = { Eating: 'Eating', Resting: 'Resting at home', Sleeping: 'Sleeping', Socializing: 'Socializing', Shopping: 'Shopping', Commuting: 'Waiting for the bus' }
 
+// The duration each activity target state lasts, read off pickGoal's
+// candidate list (Work 90, Eat 30, Rest 60, Sleep 120, Socialize 40,
+// Shop 25, Commute 15). restore() canonicalizes a saved target's
+// location and activity text to what pickGoal builds, but its
+// duration only got a generic 1..240 clamp and a saved activity
+// window only a simMinutes+240 clamp — so a hand-edited save could
+// stretch any activity to four hours: an Eating agent ate for 240
+// minutes instead of 30 with hunger rising the whole meal, a
+// Commuting agent waited 240 instead of 15 (the exhaustion
+// interrupt only cuts it at zero energy, so a rested agent waited
+// the full four hours), and a Walking agent arrived into the same
+// stretched window through its forged durationMin. Live durations
+// are fixed per state, so a restored duration takes the state's
+// own value and a target holder's remaining window is clamped to
+// it, the way the activity text is canonicalized above. A real
+// save is never touched: arrive() sets the window exactly one
+// duration out and it only shrinks from there (a paused agent's
+// window shifts with the clock, preserving the remainder).
+const DURATION_FOR_TARGET_STATE: Record<string, number> = { Working: 90, Eating: 30, Resting: 60, Sleeping: 120, Socializing: 40, Shopping: 25, Commuting: 15 }
+
 // Where each role works, read off the seed table: a role's workplace is
 // the location its seeded agents work at (Chef -> restaurant, Bus
 // Driver -> bus, Barista -> cafe, ...). addAgent used to hardcode
@@ -1248,9 +1268,19 @@ export class SimEngine {
       // Clamp all three to the restored timeline (240 / 30 minutes is
       // twice the live maximum, so no real save is ever touched): a bad
       // timer can delay an agent by minutes, never strand it for days.
+      // A target holder gets the tighter per-state bound on top (see
+      // DURATION_FOR_TARGET_STATE): the generic 240 still let a
+      // 30-minute meal or a 15-minute commute run for four hours.
       if (a.activityUntil > s.simMinutes + 240) a.activityUntil = s.simMinutes + 240
       if (a.cooldownUntil > s.simMinutes + 30) a.cooldownUntil = s.simMinutes + 30
-      if ((a as any)._target) (a as any)._target.durationMin = Math.max(1, Math.min(240, (a as any)._target.durationMin))
+      const durTarget: any = (a as any)._target
+      if (durTarget) {
+        const dur = DURATION_FOR_TARGET_STATE[durTarget.state as string]
+        if (dur) {
+          durTarget.durationMin = dur
+          if (a.activityUntil > s.simMinutes + dur) a.activityUntil = s.simMinutes + dur
+        }
+      }
       // An activity state with no live activity target is a phantom:
       // live operation only ever enters Working, Eating, Resting,
       // Sleeping, Socializing, Shopping or Commuting through

@@ -15,10 +15,11 @@ const drive = (e: SimEngine, minutes: number) => {
 // agent never picked a new goal, while hunger still rose and energy
 // still drained around it. Live operation only ever sets
 // activityUntil up to 120 minutes out (a full night's sleep) and
-// cooldownUntil up to 5 minutes out, so restore() clamps both — and
-// the target duration arrive() turns into activityUntil — to twice
-// the live maximum, and a bad timer can delay an agent by minutes,
-// never strand it for days.
+// cooldownUntil up to 5 minutes out, so restore() clamps both to
+// the restored timeline — and canonicalizes the target duration
+// arrive() turns into activityUntil to the state's own live
+// duration (see restore-activity-duration) — so a bad timer can
+// delay an agent by minutes, never strand it for days.
 describe('restore() clamps far-future timers to the restored timeline', () => {
   it('a Resting agent with activityUntil a million minutes out and no target drops the phantom rest', () => {
     const src = new SimEngine(42)
@@ -65,7 +66,8 @@ describe('restore() clamps far-future timers to the restored timeline', () => {
     a._target = { loc: { id: 'restaurant', name: 'Restaurant', entrance: { x: 18, y: 5 } }, state: 'Eating', activity: 'Eating', durationMin: 1_000_000 }
     const e = new SimEngine(7)
     e.restore(snap)
-    expect((e.agents[0] as any)._target.durationMin).toBe(240)
+    expect((e.agents[0] as any)._target.durationMin).toBe(30)
+    expect(e.agents[0].activityUntil).toBe(e.simMinutes + 30)
     drive(e, 500)
     expect(e.agents[0].state).not.toBe('Eating')
   })
