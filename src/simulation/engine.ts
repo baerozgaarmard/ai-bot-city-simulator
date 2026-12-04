@@ -990,8 +990,31 @@ export class SimEngine {
     if (typeof s.seed === 'number' && (!Number.isFinite(s.seed) || s.seed < 0)) throw new Error('Saved world has malformed counters')
     const seenIds = new Set<string>()
     for (const a of s.agents) {
+      // Identity strings must be usable, not just strings. Live ids
+      // are generated (`agent-<i>-<name>` seeds, nid() for added
+      // agents), so an id is never blank and never names an
+      // Object.prototype member — but relationships are a plain
+      // object keyed by agent id, and tryPair reads
+      // `relationships[other.id] ?? 50` before adding 8. A
+      // hand-edited id of 'constructor' or 'toString' reads back as
+      // the inherited function, so the first conversation stored NaN
+      // as the score (function + 8 is a string, Math.min(100, NaN)
+      // is NaN) and it stayed NaN forever, showing "NaN/100" in the
+      // inspector; '__proto__' was swallowed by the prototype
+      // setter on assignment, leaving a one-sided 58/100 the mirror
+      // repair below then deleted outright. A blank id breaks
+      // selection instead: selectedAgent() treats '' as "no
+      // selection" and shows the first agent, so the blank-id agent
+      // could never be inspected. Blank names and roles are the
+      // same class of malformed identity — the Add Agent form trims
+      // and requires both, so live operation never writes one, yet
+      // a blank name loaded as a blank registry row, city label and
+      // event attribution. `a.id in {}` is true exactly for the
+      // inherited member names that defeat the `?? 50` default.
       const bad = !a || typeof a !== 'object'
-        || typeof a.id !== 'string' || typeof a.name !== 'string' || typeof a.role !== 'string'
+        || typeof a.id !== 'string' || a.id.trim() === '' || a.id in {}
+        || typeof a.name !== 'string' || a.name.trim() === ''
+        || typeof a.role !== 'string' || a.role.trim() === ''
         || !a.personality || typeof a.personality !== 'object'
         || !Number.isFinite(a.personality.sociability) || !Number.isFinite(a.personality.energyNeed)
         || !Number.isFinite(a.personality.curiosity) || !Number.isFinite(a.personality.routine)
@@ -1016,6 +1039,17 @@ export class SimEngine {
       // malformed entry, before anything is mutated.
       if (seenIds.has(a.id)) throw new Error('Saved world has a duplicate agent id')
       seenIds.add(a.id)
+      // The name and role get the same normalization addAgent gives
+      // them: the form trims the name and canonicalRole trims and
+      // case-matches the role, so live operation only ever stores
+      // the trimmed name and the canonical role spelling. A
+      // hand-edited ' chef ' loaded verbatim missed the Chef
+      // palette (a hashed fallback sprite with no hat) and showed
+      // as a separate ' chef ' entry in the role filter. A real
+      // save is never touched: its names and roles are already in
+      // this form.
+      a.name = a.name.trim()
+      a.role = canonicalRole(a.role)
       // A malformed destination or activity target is repairable, not
       // fatal: a bad dest is display-only (the engine only ever writes
       // it), and a bad _target just means the agent picks a fresh goal
