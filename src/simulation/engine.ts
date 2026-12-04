@@ -1657,6 +1657,25 @@ export class SimEngine {
       if (a.state === 'Idle') {
         if (a.activity !== 'Finished conversation' && a.activity !== 'Reset') a.activity = 'Deciding what to do next'
         a.thought = a.activity === 'Finished conversation' ? 'Finished conversation.' : a.activity === 'Reset' ? 'Starting over in Smallville.' : 'Deciding what to do next.'
+      } else if (a.state === 'Walking') {
+        // A Walking agent holding no target is restore-only: live
+        // operation sets target and Walking together (setGoal), so
+        // this is an agent whose target the repairs above dropped as
+        // malformed while its route to dest survived. The target
+        // branch derives its activity from the target; without one
+        // the saved activity survived verbatim, so a hand-edited
+        // "Flying over the city" showed for the whole walk — and
+        // indefinitely while the agent was paused, since a paused
+        // walk never arrives at the arrive() repair that would
+        // overwrite it — against the neutral thought below. Derive
+        // from the destination the agent is actually walking to,
+        // the way setGoal derives from its target location; a dest
+        // that is no location's entrance (also restore-only: live
+        // dests are always entrances) gets the plain text. A real
+        // save is never touched: its Walking agents hold targets.
+        const loc = a.dest ? LOCATIONS.find(l => l.entrance.x === a.dest!.x && l.entrance.y === a.dest!.y) : undefined
+        a.activity = loc ? `Walking to ${loc.name}` : 'Walking'
+        a.thought = loc ? `Heading to ${loc.name}.` : 'Heading somewhere.'
       } else a.thought = 'Deciding what to do next.'
     }
     // The seed is part of the snapshot (and required by WorldSchema), so
