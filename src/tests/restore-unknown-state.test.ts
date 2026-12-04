@@ -6,7 +6,10 @@ const drive = (e: SimEngine, minutes: number) => {
   for (let i = 0; i < minutes; i++) e.step(1, acc)
 }
 
-const VALID_STATES = ['Idle', 'Walking', 'Commuting', 'Working', 'Eating', 'Resting', 'Socializing', 'Shopping', 'Waiting', 'Sleeping', 'Conversing']
+// 'Waiting' is not in this list: pickGoal's Commute candidate produces
+// 'Commuting', and live operation never sets 'Waiting' (see
+// restore-waiting-state.test.ts).
+const VALID_STATES = ['Idle', 'Walking', 'Commuting', 'Working', 'Eating', 'Resting', 'Socializing', 'Shopping', 'Sleeping', 'Conversing']
 
 // restore() validated that state is a string, but not that it is a
 // state the engine can ever produce: a hand-edited save with state

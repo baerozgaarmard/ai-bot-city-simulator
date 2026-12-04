@@ -42,7 +42,15 @@ const COLORS = ['#e11d48', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7', '#ec4899'
 // never worked. A genuine Working agent in the same setup is
 // interrupted after 19 minutes and sent home to rest. A state outside
 // this list is a malformed agent entry, rejected like any other.
-const AGENT_STATES: readonly AgentState[] = ['Idle', 'Walking', 'Commuting', 'Working', 'Eating', 'Resting', 'Socializing', 'Shopping', 'Waiting', 'Sleeping', 'Conversing']
+// 'Waiting' is deliberately absent: pickGoal's Commute candidate
+// produces 'Commuting' (activity "Waiting for the bus"), and nothing
+// in live operation ever sets 'Waiting' — but the list used to carry
+// it, so a hand-edited Waiting agent at the bus stop loaded with a
+// Commute target and evaded the exhaustion interrupt exactly like
+// 'Dancing' did (119 minutes at 0 energy in a probe, against 0 for a
+// Commuting agent, whose interrupt fires on the first tick), then
+// banked the Commute completion when its window passed.
+const AGENT_STATES: readonly AgentState[] = ['Idle', 'Walking', 'Commuting', 'Working', 'Eating', 'Resting', 'Socializing', 'Shopping', 'Sleeping', 'Conversing']
 
 // The goal each activity target state belongs to, read off pickGoal's
 // candidate list (Work -> Working, Eat -> Eating, ...). Live operation
@@ -57,7 +65,7 @@ const AGENT_STATES: readonly AgentState[] = ['Idle', 'Walking', 'Commuting', 'Wo
 // malformed target: arrive() would set the agent to it, and a
 // Walking target stranded the agent "Walking" in place for the whole
 // saved duration before completing a goal it never arrived at.
-const GOAL_FOR_TARGET_STATE: Record<string, string> = { Working: 'Work', Eating: 'Eat', Resting: 'Rest', Sleeping: 'Sleep', Socializing: 'Socialize', Shopping: 'Shop', Commuting: 'Commute', Waiting: 'Commute' }
+const GOAL_FOR_TARGET_STATE: Record<string, string> = { Working: 'Work', Eating: 'Eat', Resting: 'Rest', Sleeping: 'Sleep', Socializing: 'Socialize', Shopping: 'Shop', Commuting: 'Commute' }
 
 // The locations each activity target state can happen at, read off
 // pickGoal's candidate list (Eat -> restaurant/cafe, Rest/Sleep ->
@@ -74,7 +82,7 @@ const GOAL_FOR_TARGET_STATE: Record<string, string> = { Working: 'Work', Eating:
 // completion the missing-target repair closed, reached through the
 // target itself. An Eating target at the office banked a meal's
 // hunger reward there the same way.
-const LOCATIONS_FOR_TARGET_STATE: Record<string, string[]> = { Eating: ['restaurant', 'cafe'], Resting: ['residential'], Sleeping: ['residential'], Socializing: ['park', 'cafe'], Shopping: ['shop'], Commuting: ['bus'], Waiting: ['bus'] }
+const LOCATIONS_FOR_TARGET_STATE: Record<string, string[]> = { Eating: ['restaurant', 'cafe'], Resting: ['residential'], Sleeping: ['residential'], Socializing: ['park', 'cafe'], Shopping: ['shop'], Commuting: ['bus'] }
 
 // The activity text each activity target state carries, read off
 // pickGoal's candidate list (Eat -> 'Eating', Rest -> 'Resting at
@@ -89,7 +97,7 @@ const LOCATIONS_FOR_TARGET_STATE: Record<string, string[]> = { Eating: ['restaur
 // paused, since a paused agent never completes the activity that
 // would overwrite it. A real save is never touched: pickGoal only
 // ever builds targets with these activity texts.
-const ACTIVITY_FOR_TARGET_STATE: Record<string, string> = { Eating: 'Eating', Resting: 'Resting at home', Sleeping: 'Sleeping', Socializing: 'Socializing', Shopping: 'Shopping', Commuting: 'Waiting for the bus', Waiting: 'Waiting for the bus' }
+const ACTIVITY_FOR_TARGET_STATE: Record<string, string> = { Eating: 'Eating', Resting: 'Resting at home', Sleeping: 'Sleeping', Socializing: 'Socializing', Shopping: 'Shopping', Commuting: 'Waiting for the bus' }
 
 // Where each role works, read off the seed table: a role's workplace is
 // the location its seeded agents work at (Chef -> restaurant, Bus
@@ -1245,7 +1253,7 @@ export class SimEngine {
       if ((a as any)._target) (a as any)._target.durationMin = Math.max(1, Math.min(240, (a as any)._target.durationMin))
       // An activity state with no live activity target is a phantom:
       // live operation only ever enters Working, Eating, Resting,
-      // Sleeping, Socializing, Shopping, Commuting or Waiting through
+      // Sleeping, Socializing, Shopping or Commuting through
       // arrive(), which always sets _target with the state, and
       // complete() / resetAgent() clear state and target together — so
       // a saved agent in one of those states without a target can only
@@ -1269,7 +1277,7 @@ export class SimEngine {
       // put a stray one back there instead of letting it work where
       // it is not. A real save is never touched: its activity-state
       // agents already stand on their entrance.
-      const ACTIVITY_STATES = ['Working', 'Eating', 'Resting', 'Sleeping', 'Socializing', 'Shopping', 'Commuting', 'Waiting']
+      const ACTIVITY_STATES = ['Working', 'Eating', 'Resting', 'Sleeping', 'Socializing', 'Shopping', 'Commuting']
       const liveTarget: any = (a as any)._target
       // An activity state whose window has already passed is the same
       // phantom with a target attached: live operation only ever holds

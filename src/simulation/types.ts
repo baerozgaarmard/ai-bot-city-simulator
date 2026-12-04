@@ -1,4 +1,4 @@
-export type AgentState = 'Idle'|'Walking'|'Commuting'|'Working'|'Eating'|'Resting'|'Socializing'|'Shopping'|'Waiting'|'Sleeping'|'Conversing'
+export type AgentState = 'Idle'|'Walking'|'Commuting'|'Working'|'Eating'|'Resting'|'Socializing'|'Shopping'|'Sleeping'|'Conversing'
 export interface Pos { x: number; y: number }
 export interface Agent {
   id: string; name: string; role: string; color: string
