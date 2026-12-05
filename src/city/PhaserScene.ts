@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { engine } from '../simulation/engine'
 import { GRID_W, GRID_H, LOCATIONS, CROSSWALKS, roadAt, roadKind, sidewalkAt } from '../simulation/map'
 import { useUI } from '../stores/store'
-import { spritePixels, type Dir, type Frame } from './sprites'
+import { spritePixels, tileSlotOffset, type Dir, type Frame } from './sprites'
 import { buildAllTextures } from './textures'
 
 export const iso = (x: number, y: number) => ({ sx: 480 + (x - y) * 32, sy: 80 + (x + y) * 16 })
@@ -216,9 +216,30 @@ export class PhaserScene extends Phaser.Scene {
       }
       if (ui.selectedId === id) this.pathG?.clear()
     }
+    // Stationary agents sharing a tile get distinct screen offsets
+    // (see tileSlotOffset): activities stand every agent exactly on
+    // its entrance tile, so without this the office shift, the bus
+    // queue and every conversing pair rendered as one sprite hiding
+    // the rest. Walking agents keep their exact position — they only
+    // share a tile in passing. Slots sort by agent id so the layout
+    // is stable frame to frame.
+    const slotOffsets = new Map<string, { dx: number; dy: number }>()
+    const stationaryGroups = new Map<string, string[]>()
+    for (const a of engine.agents) {
+      if (a.path.length) continue
+      const k = `${Math.round(a.pos.x)},${Math.round(a.pos.y)}`
+      const group = stationaryGroups.get(k) ?? []
+      group.push(a.id); stationaryGroups.set(k, group)
+    }
+    for (const group of stationaryGroups.values()) {
+      group.sort()
+      group.forEach((id, slot) => slotOffsets.set(id, tileSlotOffset(slot, group.length)))
+    }
     for (const a of engine.agents) {
       this.ensureAgent(a.id)
       const o = this.agentObjs.get(a.id)!; const { sx, sy } = iso(a.pos.x, a.pos.y)
+      const off = slotOffsets.get(a.id) ?? { dx: 0, dy: 0 }
+      const gx = sx + off.dx, gy = sy + off.dy
       const dx = a.pos.x - o.prevX, dy = a.pos.y - o.prevY, moving = Math.abs(dx) + Math.abs(dy) > 0.001
       const conversing = a.state === 'Conversing'
       if (moving) {
@@ -238,10 +259,10 @@ export class PhaserScene extends Phaser.Scene {
       o.prevX = a.pos.x; o.prevY = a.pos.y
       o.sprite.setTexture(`agent-${a.id}-${o.facing}-${o.frame}`)
       const bounce = conversing && o.frame === 'walkA' ? -2 : 0
-      o.sprite.setPosition(sx, sy + bounce); o.sprite.setDepth(sy + 2)
-      o.shadow.setPosition(sx, sy); o.shadow.setDepth(sy + 0.1)
-      o.ring.setPosition(sx, sy); o.ring.setDepth(sy + 0.15); o.ring.setVisible(ui.selectedId === a.id)
-      o.label.setPosition(sx, sy - 86); o.label.setDepth(sy + 3)
+      o.sprite.setPosition(gx, gy + bounce); o.sprite.setDepth(gy + 2)
+      o.shadow.setPosition(gx, gy); o.shadow.setDepth(gy + 0.1)
+      o.ring.setPosition(gx, gy); o.ring.setDepth(gy + 0.15); o.ring.setVisible(ui.selectedId === a.id)
+      o.label.setPosition(gx, gy - 86); o.label.setDepth(gy + 3)
       o.label.setText(ui.showThoughts ? `${a.name}\n${a.state}` : a.name)
       if (ui.showPaths && ui.selectedId === a.id && a.path.length && this.pathG) {
         this.pathG.clear(); this.pathG.lineStyle(2, 0xfacc15, 0.9); this.pathG.setDepth(sy + 0.4); this.pathG.beginPath(); this.pathG.moveTo(sx, sy)

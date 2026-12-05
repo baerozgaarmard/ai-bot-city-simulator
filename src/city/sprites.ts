@@ -164,6 +164,24 @@ export function spritePixels(role: string, dir: Dir, frame: Frame, agentIndex: n
   return { rows, colors: paletteColors(p, SKIN_TONES[agentIndex % SKIN_TONES.length], HAIR_COLORS[agentIndex % HAIR_COLORS.length]) }
 }
 export function countPixels(rows: string[], ch: string): number { return rows.join('').split(ch).length - 1 }
+// Screen offset for one stationary agent among `count` sharing a tile.
+// Every activity stands the agent exactly on its location's entrance
+// tile, so co-located agents — office workers on shift, sleepers at
+// home, a conversing pair, the 8am bus queue — all rendered at the
+// identical iso position with identical depth: one sprite hid the
+// rest (79.9% of stationary agent-minutes in a 60k-minute probe, up
+// to all 24 agents on one tile at spawn). Slots form a centred grid
+// spanning at most one tile (64x32 screen px), so each agent keeps a
+// distinct position around the entrance it stands on; a lone agent
+// gets no offset. Pure and deterministic so the renderer and tests
+// agree on every slot.
+export function tileSlotOffset(slot: number, count: number): { dx: number; dy: number } {
+  if (count <= 1) return { dx: 0, dy: 0 }
+  const cols = Math.ceil(Math.sqrt(count)), rows = Math.ceil(count / cols)
+  const stepX = cols === 1 ? 0 : Math.min(22, 64 / (cols - 1))
+  const stepY = rows === 1 ? 0 : Math.min(11, 32 / (rows - 1))
+  return { dx: (slot % cols - (cols - 1) / 2) * stepX, dy: (Math.floor(slot / cols) - (rows - 1) / 2) * stepY }
+}
 // Building styles, one per location id. Stories drive texture height in textures.ts.
 export interface BuildingStyle { kind: string; wall: string; roof: string; trim: string; stories: number; awning: string | null }
 export const BUILDING_STYLES: Record<string, BuildingStyle> = {
