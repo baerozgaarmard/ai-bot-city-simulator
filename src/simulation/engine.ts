@@ -103,6 +103,20 @@ const LOCATIONS_FOR_TARGET_STATE: Record<string, string[]> = { Eating: ['restaur
 // ever builds targets with these activity texts.
 const ACTIVITY_FOR_TARGET_STATE: Record<string, string> = { Eating: 'Eating', Resting: 'Resting at home', Sleeping: 'Sleeping', Socializing: 'Socializing', Shopping: 'Shopping', Commuting: 'Waiting for the bus' }
 
+// The thought an agent carries while doing an activity: the activity
+// text plus where it happens — unless the activity already names the
+// place. Working's activity is `Working at ${loc.name}` and
+// Resting's is 'Resting at home', so appending ` at ${loc.name}`
+// unconditionally (as arrive() and the restore display repair both
+// did) produced "Working at Office Building at Office Building."
+// for every Working agent — all 59,778 Working agent-minutes in a
+// 10k-minute probe — and "Resting at home at Residential District."
+// for every Resting one, shown verbatim in the inspector's Thought
+// line. Activities with no place phrase of their own keep the
+// location suffix ("Eating at Restaurant.", "Waiting for the bus
+// at Bus Stop.").
+const activityThought = (activity: string, locName: string) => activity.includes(' at ') ? `${activity}.` : `${activity} at ${locName}.`
+
 // The duration each activity target state lasts, read off pickGoal's
 // candidate list (Work 90, Eat 30, Rest 60, Sleep 120, Socialize 40,
 // Shop 25, Commute 15). restore() canonicalizes a saved target's
@@ -475,7 +489,7 @@ export class SimEngine {
     // display complete() resets when it leaves an agent Idle.
     if (!t) { a.state = 'Idle'; a.activity = 'Deciding what to do next'; a.goal = 'Settle in'; a.intention = 'Find a routine'; a.thought = 'Deciding what to do next.'; a.dest = null; a.activityUntil = 0; a.cooldownUntil = 0; return }
     const loc: Location = t.loc
-    a.state = t.state; a.activity = t.activity; a.activityUntil = this.simMinutes + t.durationMin; a.thought = `${t.activity} at ${loc.name}.`
+    a.state = t.state; a.activity = t.activity; a.activityUntil = this.simMinutes + t.durationMin; a.thought = activityThought(t.activity, loc.name)
     this.log('MOVEMENT', a, loc, `${a.name} arrived at ${loc.name} to ${a.goal.toLowerCase()}.`)
     // Proximity interaction: pair with another socializing agent at same entrance
     if (t.state === 'Socializing') this.tryPair(a, loc)
@@ -842,7 +856,7 @@ export class SimEngine {
             // active state shows its location's entrance as the
             // destination, and a Socializing agent standing at the
             // park is at its destination, not destination-less.
-            a.state = 'Socializing'; a.activity = t.activity; a.thought = `${t.activity} at ${t.loc.name}.`; a.dest = { ...t.loc.entrance }
+            a.state = 'Socializing'; a.activity = t.activity; a.thought = activityThought(t.activity, t.loc.name); a.dest = { ...t.loc.entrance }
           } else this.pickGoal(a)
         }
         // Pairing is not only an arrival event (see tryPair): an agent
@@ -1684,7 +1698,7 @@ export class SimEngine {
         a.intention = a.goal
         if (a.state === 'Walking') { a.activity = `Walking to ${t.loc.name}`; a.thought = `Heading to ${t.loc.name} to ${a.goal.toLowerCase()}.` }
         else if (a.state === 'Idle') { a.activity = 'Finished conversation'; a.thought = 'Finished conversation.' }
-        else { a.activity = t.activity; a.thought = `${t.activity} at ${t.loc.name}.` }
+        else { a.activity = t.activity; a.thought = activityThought(t.activity, t.loc.name) }
         continue
       }
       a.goal = 'Settle in'; a.intention = 'Find a routine'

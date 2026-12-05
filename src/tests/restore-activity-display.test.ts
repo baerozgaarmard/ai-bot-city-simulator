@@ -38,7 +38,11 @@ describe('restore() normalizes activity and thought for target-holding agents', 
     const restored = e.agents.find(a => a.id === w.id)!
     expect(restored.state).toBe('Working')
     expect(restored.activity).toBe(target.activity)
-    expect(restored.thought).toBe(`${target.activity} at ${target.loc.name}.`)
+    // Working's activity already names the place, so the thought is
+    // the activity itself — appending the location again produced
+    // "Working at Office Building at Office Building." (see
+    // activity-thought.test.ts).
+    expect(restored.thought).toBe(`${target.activity}.`)
   })
 
   it('rewrites a Walking agent\'s forged activity and thought from its target', () => {
