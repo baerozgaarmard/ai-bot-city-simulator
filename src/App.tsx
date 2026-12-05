@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Pause, Play, Plus, Users, MapPin, Brain, ListOrdered, Settings as SettingsIcon, Building2, Save, FolderOpen, RotateCcw } from 'lucide-react'
 import CityView from './components/CityView'
 import AgentAvatar from './components/AgentAvatar'
-import { engine } from './simulation/engine'
+import { engine, AGENT_STATES } from './simulation/engine'
 import { LOCATIONS } from './simulation/map'
 import { useUI, selectedAgent } from './stores/store'
 import { saveWorld, loadWorld } from './persistence/db'
@@ -77,7 +77,8 @@ export default function App() {
               <input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 text-sm" placeholder="Search agents…" value={ui.search} onChange={e => ui.set({ search: e.target.value })} aria-label="Search agents" />
               <div className="flex gap-2 mt-2">
                 <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1" value={ui.roleFilter} onChange={e => ui.set({ roleFilter: e.target.value })}><option>All</option>{[...new Set(agents.map(a => a.role))].map(r => <option key={r}>{r}</option>)}</select>
-                <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1" value={ui.stateFilter} onChange={e => ui.set({ stateFilter: e.target.value })}><option>All</option>{[...new Set(agents.map(a => a.state))].map(s => <option key={s}>{s}</option>)}</select>
+                {/* State options are the engine's fixed state list, not the states agents are in right now: states churn constantly and every one is absent city-wide for long stretches (Conversing 87% of minutes, Commuting 93%, in a 20k-minute probe), so a derived list dropped the selected state mid-filter — the select went blank (its value matched no option) and the registry emptied to 'No agents match' while the header still showed 24 agents, minutes after the user picked the filter. The role select beside it stays derived: roles are open-ended (Add Agent takes free text) and never disappear live. */}
+                <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1" value={ui.stateFilter} onChange={e => ui.set({ stateFilter: e.target.value })}><option>All</option>{AGENT_STATES.map(s => <option key={s}>{s}</option>)}</select>
               </div>
             </div>
             <div className="flex-1 overflow-auto p-2 space-y-1">

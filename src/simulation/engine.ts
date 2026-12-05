@@ -50,7 +50,11 @@ const COLORS = ['#e11d48', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7', '#ec4899'
 // 'Dancing' did (119 minutes at 0 energy in a probe, against 0 for a
 // Commuting agent, whose interrupt fires on the first tick), then
 // banked the Commute completion when its window passed.
-const AGENT_STATES: readonly AgentState[] = ['Idle', 'Walking', 'Commuting', 'Working', 'Eating', 'Resting', 'Socializing', 'Shopping', 'Sleeping', 'Conversing']
+// Exported for the registry's state filter: the filter's options are
+// this fixed list, not the states agents happen to be in right now
+// (see App.tsx) — every state is absent city-wide for long stretches,
+// so a derived option list loses the selected state mid-filter.
+export const AGENT_STATES: readonly AgentState[] = ['Idle', 'Walking', 'Commuting', 'Working', 'Eating', 'Resting', 'Socializing', 'Shopping', 'Sleeping', 'Conversing']
 
 // The goal each activity target state belongs to, read off pickGoal's
 // candidate list (Work -> Working, Eat -> Eating, ...). Live operation
