@@ -159,7 +159,14 @@ export class PhaserScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (p.button === 0) this.input.setDefaultCursor('grabbing') })
     this.input.on('wheel', (_p: any, _o: any, _dx: number, dy: number) => { const cam = this.cameras.main; cam.setZoom(Phaser.Math.Clamp(cam.zoom - dy * 0.001, 0.5, 2.5)) })
     let dragging = false; let last: { x: number; y: number } | null = null
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.isDown) { if (!dragging) { dragging = true; last = { x: p.x, y: p.y } } else if (last) { this.cameras.main.scrollX -= (p.x - last.x); this.cameras.main.scrollY -= (p.y - last.y); last = { x: p.x, y: p.y } } } else dragging = false })
+    // Grabbing the map takes the camera back from follow mode: update()
+    // re-centres on the followed agent every frame, so while followId
+    // stayed set a drag adjusted the scroll and the next frame centred
+    // it away again — panning after "Follow in City" was dead input,
+    // with no way out in the city view itself (Reset Camera lives in
+    // Settings). A plain click never starts a drag, so selecting a
+    // sprite by clicking it keeps the follow.
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.isDown) { if (!dragging) { dragging = true; this.followId = null; last = { x: p.x, y: p.y } } else if (last) { this.cameras.main.scrollX -= (p.x - last.x); this.cameras.main.scrollY -= (p.y - last.y); last = { x: p.x, y: p.y } } } else dragging = false })
     this.scale.on('resize', () => this.cameras.main.setViewport(0, 0, this.scale.width, this.scale.height))
   }
   ensureAgent(id: string) {
@@ -269,7 +276,12 @@ export class PhaserScene extends Phaser.Scene {
         for (const p of a.path) { const pp = iso(p.x, p.y); this.pathG.lineTo(pp.sx, pp.sy) } this.pathG.strokePath()
       } else if (this.pathG && ui.selectedId === a.id) { this.pathG.clear() }
     }
-    if (this.followId) { const a = engine.agents.find(x => x.id === this.followId); if (a) { const { sx, sy } = iso(a.pos.x, a.pos.y); this.cameras.main.centerOn(sx, sy) } }
+    // A followed agent can leave the world under the camera: loading a
+    // save replaces engine.agents wholesale, so the id may name nobody.
+    // Drop the follow then instead of keeping a stale id — left set, it
+    // silently resumed following if a later load brought the id back,
+    // moving the camera with no user action.
+    if (this.followId) { const a = engine.agents.find(x => x.id === this.followId); if (!a) this.followId = null; else { const { sx, sy } = iso(a.pos.x, a.pos.y); this.cameras.main.centerOn(sx, sy) } }
     if (_time - this.lastSync > 500) { this.lastSync = _time; ui.sync() }
   }
 }
