@@ -166,7 +166,16 @@ export class PhaserScene extends Phaser.Scene {
     // with no way out in the city view itself (Reset Camera lives in
     // Settings). A plain click never starts a drag, so selecting a
     // sprite by clicking it keeps the follow.
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.isDown) { if (!dragging) { dragging = true; this.followId = null; last = { x: p.x, y: p.y } } else if (last) { this.cameras.main.scrollX -= (p.x - last.x); this.cameras.main.scrollY -= (p.y - last.y); last = { x: p.x, y: p.y } } } else dragging = false })
+    // Scroll is in world units, pointer movement in screen pixels, so
+    // the pan delta must be divided by the zoom or the grabbed point
+    // drifts away from the cursor: the raw delta moved the map by
+    // delta * zoom screen pixels, and since fitView's zoom is never 1
+    // (0.4-0.9 to fit the district, up to 2.5 on the wheel) the map
+    // always lagged the cursor by 10-60% at the default view — drag
+    // 200px and the city followed 85-180px — and raced 2.5x ahead of
+    // it when zoomed in. Dividing by zoom keeps the tile under the
+    // pointer glued to it at every zoom level.
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.isDown) { if (!dragging) { dragging = true; this.followId = null; last = { x: p.x, y: p.y } } else if (last) { const zoom = this.cameras.main.zoom; this.cameras.main.scrollX -= (p.x - last.x) / zoom; this.cameras.main.scrollY -= (p.y - last.y) / zoom; last = { x: p.x, y: p.y } } } else dragging = false })
     this.scale.on('resize', () => this.cameras.main.setViewport(0, 0, this.scale.width, this.scale.height))
   }
   ensureAgent(id: string) {
