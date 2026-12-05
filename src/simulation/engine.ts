@@ -1038,6 +1038,27 @@ export class SimEngine {
       // with the other malformed counters.
       if (!Number.isInteger(s[k]) || s[k] < 0) throw new Error('Saved world has malformed counters')
     }
+    // tick and simMinutes are not independent counters: they start at
+    // (0, 480) and step() increments both in the same decision tick,
+    // so every genuine save satisfies simMinutes - tick === 480. The
+    // checks above validated each in isolation, so a hand-edited tick
+    // loaded incoherent with the clock: tick 999999 against
+    // simMinutes 3480 showed "Tick: 1000119 · Time: 12:00", and
+    // because relevantMemories scores recency as tick - memory.tick,
+    // every pre-load memory's age ballooned to ~997,000 ticks, so
+    // any memory formed after the load permanently outranked the
+    // agent's whole pre-load history. A tick edited down to 0 failed
+    // the other way: the memory filter below keeps only memories
+    // with tick <= s.tick, so the load silently dropped every memory
+    // the world had lived while still reporting success. simMinutes
+    // is the timeline every timer, window and goal clock validates
+    // against, so tick is re-derived from it rather than trusted; a
+    // simMinutes below the 480 start can only come from a
+    // hand-edited save (live operation starts there and only climbs)
+    // and is refused like the other malformed counters. A real save
+    // is never touched: it already satisfies the pairing.
+    if (s.simMinutes < 480) throw new Error('Saved world has malformed counters')
+    s.tick = s.simMinutes - 480
     if (typeof s.seed === 'number' && (!Number.isFinite(s.seed) || s.seed < 0)) throw new Error('Saved world has malformed counters')
     const seenIds = new Set<string>()
     for (const a of s.agents) {

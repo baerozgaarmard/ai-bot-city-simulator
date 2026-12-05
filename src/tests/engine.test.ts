@@ -301,6 +301,13 @@ describe('engine', () => {
     // agents, so the stale entry never expired for it).
     const e = new SimEngine(77); const park = LOCATIONS.find(l => l.id === 'park')!
     const [a, b] = e.agents
+    // Run first so the "older save" below can rewind both counters
+    // together (tick and simMinutes advance as a pair; rewinding
+    // simMinutes alone would stage a save live operation cannot
+    // produce). Clear any conversation state the run left on a/b so
+    // the staged pairing below is the one arrive() forms.
+    const acc0 = { v: 0 }; for (let i = 0; i < 300; i++) e.step(1, acc0)
+    ;(e as any).conv.clear(); (e as any).lastTalk.clear()
     for (const ag of [a, b]) {
       ag.pos = { ...park.entrance }; ag.state = 'Socializing'; ag.path = []; ag.dest = null
       ag.activityUntil = e.simMinutes + 40; ag.cooldownUntil = 0
@@ -310,7 +317,7 @@ describe('engine', () => {
     expect(a.state).toBe('Conversing'); expect((e as any).conv.size).toBe(2)
     // Simulate loading an older save: rewind the clock, partner elsewhere.
     const snap = e.snapshot()
-    snap.simMinutes = e.simMinutes - 200
+    snap.simMinutes = e.simMinutes - 200; snap.tick = e.tick - 200
     snap.agents[0].state = 'Conversing'; snap.agents[0].path = []
     snap.agents[1].state = 'Working'; snap.agents[1].path = []
     e.restore(snap)
