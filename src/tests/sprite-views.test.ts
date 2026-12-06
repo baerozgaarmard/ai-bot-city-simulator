@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { charPixels } from '../city/sprites'
+import { charPixels, HAIR_STYLES, type Dir, type Frame } from '../city/sprites'
 
 // Regression: charPixels drew the head wrong in the non-front views.
 // A bald agent grew a full head of hair when viewed from behind, and
@@ -65,5 +65,50 @@ describe('sprite view rendering', () => {
     const front = charPixels('down', 'idle', 'long')
     expect(front[8].slice(6, 8)).toBe('HH')
     expect(front[8].slice(16, 18)).toBe('HH')
+  })
+  it('every hair style connects to the head — no floating hair', () => {
+    // Regression: three hair fills stopped short of the head block
+    // (rows 5-12, cols 8-15) and floated detached from it. Bald
+    // filled only the rows 0-1 strip, leaving rows 2-4 transparent —
+    // a strip hovering 3px above a sliced-off face in every
+    // direction (Diana, Kayla and Rosa render bald, in the city and
+    // in their registry thumbnails). Curly stopped at row 3 with
+    // only side pixels on row 4, hanging the whole mass over a
+    // transparent row. Bob's side columns sat at cols 6/17 behind a
+    // transparent column, bridged only by the row-9 ears in front
+    // view and floating outright from behind and in profile. Every
+    // non-transparent head pixel must now be 4-connected to the
+    // head block, for every style, direction and frame.
+    const dirs: Dir[] = ['down', 'up', 'left', 'right']
+    const frames: Frame[] = ['idle', 'idleB', 'walkA', 'walkB']
+    for (const style of HAIR_STYLES) for (const dir of dirs) for (const frame of frames) {
+      const rows = charPixels(dir, frame, style)
+      const seen = new Set<string>(); const q: Array<[number, number]> = []
+      for (let c = 8; c <= 15; c++) if (rows[12][c] !== '.') { q.push([12, c]); seen.add(`12,${c}`) }
+      while (q.length) {
+        const [r, c] = q.shift()!
+        for (const [nr, nc] of [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]] as const) {
+          if (nr < 0 || nr > 12 || nc < 0 || nc > 23 || rows[nr][nc] === '.') continue
+          const k = `${nr},${nc}`
+          if (!seen.has(k)) { seen.add(k); q.push([nr, nc]) }
+        }
+      }
+      const detached: string[] = []
+      for (let r = 0; r <= 12; r++) for (let c = 0; c < 24; c++) if (rows[r][c] !== '.' && !seen.has(`${r},${c}`)) detached.push(`${r},${c}=${rows[r][c]}`)
+      expect(detached, `${style}/${dir}/${frame} detached head pixels`).toEqual([])
+    }
+    // The three repaired fills, pinned directly: bald rows 2-4 are
+    // scalp skin under the strip, curly has a row-4 hairline, and
+    // bob's side hair meets the face (cols 6-7 / 16-17) while still
+    // ending at row 11, short of long hair's row 14.
+    const bald = charPixels('down', 'idle', 'bald')
+    for (let r = 2; r <= 4; r++) expect(bald[r].slice(8, 16)).toBe('SSSSSSSS')
+    const curly = charPixels('down', 'idle', 'curly')
+    expect(curly[4].slice(8, 16)).toBe('HHHHHHHH')
+    const bob = charPixels('down', 'idle', 'bob')
+    expect(bob[8].slice(6, 8)).toBe('HH')
+    expect(bob[8].slice(16, 18)).toBe('HH')
+    expect(bob[12][6]).toBe('.')
+    expect(bob[12][17]).toBe('.')
   })
 })
