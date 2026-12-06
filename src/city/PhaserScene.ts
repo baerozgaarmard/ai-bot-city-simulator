@@ -163,7 +163,21 @@ export class PhaserScene extends Phaser.Scene {
     // floor the first zoom-out notch clamped 0.4 - 0.1 up to 0.5 —
     // scrolling to zoom out zoomed in by 25%, and a small zoom-in
     // notch jumped straight to 0.5 instead of easing to 0.45.
-    this.input.on('wheel', (_p: any, _o: any, _dx: number, dy: number) => { const cam = this.cameras.main; cam.setZoom(Phaser.Math.Clamp(cam.zoom - dy * 0.001, 0.4, 2.5)) })
+    // Zoom around the pointer, not the viewport centre: Phaser zooms
+    // around the centre (midPoint is scroll + half viewport,
+    // zoom-independent), so setZoom alone keeps only the centre tile
+    // fixed and slides every off-centre tile away from the cursor —
+    // zooming in on the cafe from the fitted view slid it 16px up
+    // per notch and off the top of the screen entirely at full zoom
+    // (screen y -120 with the cursor still at 152), so the building
+    // the user was zooming into vanished. The world point under the
+    // pointer is scroll + half viewport + (pointer - centre) / zoom,
+    // so shifting scroll by (pointer - centre) * (1/z0 - 1/z1) keeps
+    // that point under the cursor — the same glue the drag-pan fix
+    // gives the grabbed tile. While following an agent update()
+    // re-centres on it next frame, so the shift is moot there and
+    // zoom stays centred on the agent.
+    this.input.on('wheel', (p: Phaser.Input.Pointer, _o: any, _dx: number, dy: number) => { const cam = this.cameras.main; const z0 = cam.zoom, z1 = Phaser.Math.Clamp(z0 - dy * 0.001, 0.4, 2.5); cam.scrollX += (p.x - cam.x - cam.width / 2) * (1 / z0 - 1 / z1); cam.scrollY += (p.y - cam.y - cam.height / 2) * (1 / z0 - 1 / z1); cam.setZoom(z1) })
     let dragging = false; let last: { x: number; y: number } | null = null
     // Grabbing the map takes the camera back from follow mode: update()
     // re-centres on the followed agent every frame, so while followId

@@ -17,7 +17,7 @@ describe('camera zoom', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'city', 'PhaserScene.ts'), 'utf8')
     const fit = src.match(/setZoom\(Math\.max\(([\d.]+), Math\.min\(([\d.]+), z\)\)\)/)
-    const wheel = src.match(/this\.input\.on\('wheel'[\s\S]*?Phaser\.Math\.Clamp\(cam\.zoom - dy \* 0\.001, ([\d.]+), ([\d.]+)\)/)
+    const wheel = src.match(/this\.input\.on\('wheel'[\s\S]*?Phaser\.Math\.Clamp\((?:cam\.zoom|z0) - dy \* 0\.001, ([\d.]+), ([\d.]+)\)/)
     expect(fit).not.toBeNull(); expect(wheel).not.toBeNull()
     const fitFloor = Number(fit![1]), wheelFloor = Number(wheel![1]), wheelCeil = Number(wheel![2])
     expect(wheelFloor).toBe(fitFloor)
