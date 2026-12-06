@@ -156,7 +156,6 @@ export class PhaserScene extends Phaser.Scene {
     for (const [px, py] of [[2, 8], [17, 12]] as const) { const p = iso(px, py); this.img('prop-planter', p.sx, p.sy, p.sy + 0.5) }
     for (const a of engine.agents) this.ensureAgent(a.id)
     this.pathG = this.add.graphics()
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (p.button === 0) this.input.setDefaultCursor('grabbing') })
     // The wheel clamp's floor must match fitView's floor (0.4): the
     // fitted zoom is below 0.5 whenever the city pane is narrow (both
     // panels open on a laptop window fits at 0.4), and with a 0.5
@@ -178,7 +177,7 @@ export class PhaserScene extends Phaser.Scene {
     // re-centres on it next frame, so the shift is moot there and
     // zoom stays centred on the agent.
     this.input.on('wheel', (p: Phaser.Input.Pointer, _o: any, _dx: number, dy: number) => { const cam = this.cameras.main; const z0 = cam.zoom, z1 = Phaser.Math.Clamp(z0 - dy * 0.001, 0.4, 2.5); cam.scrollX += (p.x - cam.x - cam.width / 2) * (1 / z0 - 1 / z1); cam.scrollY += (p.y - cam.y - cam.height / 2) * (1 / z0 - 1 / z1); cam.setZoom(z1) })
-    let dragging = false; let last: { x: number; y: number } | null = null
+    let dragging = false; let last: { x: number; y: number } | null = null; let downAt: { x: number; y: number } | null = null
     // Grabbing the map takes the camera back from follow mode: update()
     // re-centres on the followed agent every frame, so while followId
     // stayed set a drag adjusted the scroll and the next frame centred
@@ -186,6 +185,23 @@ export class PhaserScene extends Phaser.Scene {
     // with no way out in the city view itself (Reset Camera lives in
     // Settings). A plain click never starts a drag, so selecting a
     // sprite by clicking it keeps the follow.
+    // A click is not a drag until the pointer has actually travelled:
+    // the drag used to start on the first pointermove with the button
+    // down, so the 1-3px of drift in an ordinary click (press, tiny
+    // hand movement, release) started a "drag" — followId cleared,
+    // the camera nudged by the drift, and the follow the user was
+    // watching silently dropped because they clicked a sprite to
+    // select it. The press point is recorded on pointerdown and the
+    // drag starts only once the pointer is more than 4px from it;
+    // `last` starts at the crossing point, so the map does not jump
+    // by the threshold distance when the drag begins.
+    // The cursor follows the same lifecycle: 'grab' while the map is
+    // idle, 'grabbing' only while a drag is actually moving it. The
+    // old code set 'grabbing' on every pointerdown and nothing ever
+    // reset it, so after the first click anywhere the canvas cursor
+    // stayed a closed hand forever, over sprites and empty ground
+    // alike. pointerup and pointerupoutside (release off-canvas)
+    // both end the drag and restore 'grab'.
     // Scroll is in world units, pointer movement in screen pixels, so
     // the pan delta must be divided by the zoom or the grabbed point
     // drifts away from the cursor: the raw delta moved the map by
@@ -195,7 +211,19 @@ export class PhaserScene extends Phaser.Scene {
     // 200px and the city followed 85-180px — and raced 2.5x ahead of
     // it when zoomed in. Dividing by zoom keeps the tile under the
     // pointer glued to it at every zoom level.
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => { if (p.isDown) { if (!dragging) { dragging = true; this.followId = null; last = { x: p.x, y: p.y } } else if (last) { const zoom = this.cameras.main.zoom; this.cameras.main.scrollX -= (p.x - last.x) / zoom; this.cameras.main.scrollY -= (p.y - last.y) / zoom; last = { x: p.x, y: p.y } } } else dragging = false })
+    const endDrag = () => { dragging = false; downAt = null; last = null; this.input.setDefaultCursor('grab') }
+    this.input.setDefaultCursor('grab')
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { downAt = { x: p.x, y: p.y } })
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (!p.isDown || !downAt) { if (dragging) endDrag(); return }
+      if (!dragging) {
+        if (Math.hypot(p.x - downAt.x, p.y - downAt.y) <= 4) return
+        dragging = true; this.followId = null; last = { x: p.x, y: p.y }; this.input.setDefaultCursor('grabbing'); return
+      }
+      if (last) { const zoom = this.cameras.main.zoom; this.cameras.main.scrollX -= (p.x - last.x) / zoom; this.cameras.main.scrollY -= (p.y - last.y) / zoom; last = { x: p.x, y: p.y } }
+    })
+    this.input.on('pointerup', endDrag)
+    this.input.on('pointerupoutside', endDrag)
     this.scale.on('resize', () => this.cameras.main.setViewport(0, 0, this.scale.width, this.scale.height))
   }
   ensureAgent(id: string) {

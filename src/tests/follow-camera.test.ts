@@ -12,12 +12,13 @@ describe('follow camera', () => {
     // dead input; the only escapes were Reset Camera in Settings or
     // focusing a location. Grabbing the map now takes the camera
     // back: the drag start clears followId. A plain click never
-    // starts a drag, so clicking a sprite to select it keeps the
-    // follow.
+    // starts a drag (the drag starts only past a 4px travel
+    // threshold — see camera-drag-threshold.test.ts), so clicking a
+    // sprite to select it keeps the follow.
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'city', 'PhaserScene.ts'), 'utf8')
     const drag = src.slice(src.indexOf("this.input.on('pointermove'"))
-    expect(drag).toMatch(/if \(!dragging\) \{ dragging = true; this\.followId = null;/)
+    expect(drag).toMatch(/dragging = true; this\.followId = null; last = \{ x: p\.x, y: p\.y \}; this\.input\.setDefaultCursor\('grabbing'\)/)
   })
   it('a followed agent that leaves the world drops the follow', async () => {
     // Regression: loading a save replaces engine.agents wholesale, so
