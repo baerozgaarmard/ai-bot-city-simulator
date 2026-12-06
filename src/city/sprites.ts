@@ -160,13 +160,19 @@ export function applyAccessory(rows: string[], kind: RolePalette['accessoryKind'
   // the left in the left profile. It used to sit at cols 18-19 in every
   // direction, so a cap-wearing agent facing left (nose at col 7, hair
   // at the back right) wore the brim sticking out the back of the head.
-  // The left brim mirrors the right one across the head centre (col 11.5).
   // Front and back views get no side brim at all: facing the viewer the
   // brim points at the viewer (hidden in the cap dome), and facing away
   // it points away — so the old else-branch left two 'A' pixels floating
   // detached at cols 18-19 in down/up views, a stray blob on the side of
   // the head with no face on that side.
-  if (kind === 'cap') { for (let c = 8; c <= 15; c++) g[0][c] = 'A'; if (dir === 'left') { g[1][4] = 'A'; g[1][5] = 'A' } else if (dir === 'right') { g[1][18] = 'A'; g[1][19] = 'A' } }
+  // The profile brims must also touch the head: at cols 18-19 / 4-5
+  // they floated detached in profile too, separated from the hair by a
+  // transparent column (cols 16-17 / 6-7) for every hair style except
+  // curly, whose hair reaches col 17 / 6 — so Ian (bob), Leo and Sam
+  // (long) walked around with a two-pixel brim hovering beside their
+  // heads. The brim now sits in the columns directly against the head
+  // block (cols 8-15), mirrored across the head centre (col 11.5).
+  if (kind === 'cap') { for (let c = 8; c <= 15; c++) g[0][c] = 'A'; if (dir === 'left') { g[1][6] = 'A'; g[1][7] = 'A' } else if (dir === 'right') { g[1][16] = 'A'; g[1][17] = 'A' } }
   if (kind === 'apron') for (let r = 14; r <= 21; r++) { g[r][10] = 'A'; g[r][11] = 'A'; g[r][12] = 'A'; g[r][13] = 'A' }
   if (kind === 'coat') for (let r = 13; r <= 21; r++) { g[r][8] = 'A'; g[r][15] = 'A' }
   return g.map(r => r.join(''))

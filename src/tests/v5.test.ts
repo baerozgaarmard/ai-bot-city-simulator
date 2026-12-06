@@ -31,15 +31,18 @@ describe('V5 characters', () => {
     // left with the nose at col 7 and right with the nose at col 16, so
     // the brim (row 1) must sit on the facing side in each profile. It
     // used to sit at cols 18-19 in every direction, so facing left the
-    // brim stuck out behind the head.
+    // brim stuck out behind the head. The brim columns are the ones
+    // directly against the head block (cols 8-15): at 18-19 / 4-5 the
+    // brim floated detached from the hair by a transparent column (see
+    // sprite-views.test.ts for the connectivity regression).
     const brimCols = (dir: 'left' | 'right') => {
       const { rows } = spritePixels('Bus Driver', dir, 'idle', 0)
       const cols: number[] = []
       ;[...rows[1]].forEach((ch, c) => { if (ch === 'A') cols.push(c) })
       return cols
     }
-    expect(brimCols('right')).toEqual([18, 19])
-    expect(brimCols('left')).toEqual([4, 5])
+    expect(brimCols('right')).toEqual([16, 17])
+    expect(brimCols('left')).toEqual([6, 7])
   })
   it('cap brim has no sideways protrusion in front/back views', () => {
     // In the down (front) and up (back) views the brim points at the

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { charPixels, HAIR_STYLES, type Dir, type Frame } from '../city/sprites'
+import { charPixels, applyAccessory, HAIR_STYLES, type Dir, type Frame } from '../city/sprites'
 
 // Regression: charPixels drew the head wrong in the non-front views.
 // A bald agent grew a full head of hair when viewed from behind, and
@@ -110,5 +110,43 @@ describe('sprite view rendering', () => {
     expect(bob[8].slice(16, 18)).toBe('HH')
     expect(bob[12][6]).toBe('.')
     expect(bob[12][17]).toBe('.')
+  })
+  it('a cap brim touches the head in profile views — no floating brim', () => {
+    // Regression: the profile brims sat at cols 18-19 (right) and 4-5
+    // (left), separated from the hair by a transparent column for
+    // every hair style except curly (whose hair reaches col 17 / 6).
+    // Ian the Bus Driver (bob), Leo the Security Guard and Sam the
+    // Courier (long) therefore rendered with a two-pixel brim hovering
+    // detached beside the head whenever they faced sideways. Every
+    // accessory pixel must be 4-connected to the head block, for
+    // every style, direction and frame.
+    const dirs: Dir[] = ['down', 'up', 'left', 'right']
+    const frames: Frame[] = ['idle', 'idleB', 'walkA', 'walkB']
+    for (const style of HAIR_STYLES) for (const dir of dirs) for (const frame of frames) {
+      const rows = applyAccessory(charPixels(dir, frame, style), 'cap', dir)
+      const seen = new Set<string>(); const q: Array<[number, number]> = []
+      for (let c = 8; c <= 15; c++) if (rows[12][c] !== '.') { q.push([12, c]); seen.add(`12,${c}`) }
+      while (q.length) {
+        const [r, c] = q.shift()!
+        for (const [nr, nc] of [[r + 1, c], [r - 1, c], [r, c + 1], [r, c - 1]] as const) {
+          if (nr < 0 || nr > 12 || nc < 0 || nc > 23 || rows[nr][nc] === '.') continue
+          const k = `${nr},${nc}`
+          if (!seen.has(k)) { seen.add(k); q.push([nr, nc]) }
+        }
+      }
+      const detached: string[] = []
+      for (let r = 0; r <= 12; r++) for (let c = 0; c < 24; c++) if (rows[r][c] !== '.' && !seen.has(`${r},${c}`)) detached.push(`${r},${c}=${rows[r][c]}`)
+      expect(detached, `${style}/${dir}/${frame} detached cap pixels`).toEqual([])
+    }
+    // The brim sits in the columns directly against the head block,
+    // on the face side only.
+    const right = applyAccessory(charPixels('right', 'idle', 'bob'), 'cap', 'right')
+    expect(right[1].slice(16, 18)).toBe('AA')
+    expect(right[1][18]).toBe('.')
+    expect(right[1][19]).toBe('.')
+    const left = applyAccessory(charPixels('left', 'idle', 'bob'), 'cap', 'left')
+    expect(left[1].slice(6, 8)).toBe('AA')
+    expect(left[1][4]).toBe('.')
+    expect(left[1][5]).toBe('.')
   })
 })
