@@ -157,7 +157,13 @@ export class PhaserScene extends Phaser.Scene {
     for (const a of engine.agents) this.ensureAgent(a.id)
     this.pathG = this.add.graphics()
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (p.button === 0) this.input.setDefaultCursor('grabbing') })
-    this.input.on('wheel', (_p: any, _o: any, _dx: number, dy: number) => { const cam = this.cameras.main; cam.setZoom(Phaser.Math.Clamp(cam.zoom - dy * 0.001, 0.5, 2.5)) })
+    // The wheel clamp's floor must match fitView's floor (0.4): the
+    // fitted zoom is below 0.5 whenever the city pane is narrow (both
+    // panels open on a laptop window fits at 0.4), and with a 0.5
+    // floor the first zoom-out notch clamped 0.4 - 0.1 up to 0.5 —
+    // scrolling to zoom out zoomed in by 25%, and a small zoom-in
+    // notch jumped straight to 0.5 instead of easing to 0.45.
+    this.input.on('wheel', (_p: any, _o: any, _dx: number, dy: number) => { const cam = this.cameras.main; cam.setZoom(Phaser.Math.Clamp(cam.zoom - dy * 0.001, 0.4, 2.5)) })
     let dragging = false; let last: { x: number; y: number } | null = null
     // Grabbing the map takes the camera back from follow mode: update()
     // re-centres on the followed agent every frame, so while followId
