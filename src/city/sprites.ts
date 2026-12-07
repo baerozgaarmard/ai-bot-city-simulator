@@ -121,10 +121,16 @@ export function charPixels(dir: Dir, frame: Frame, hairStyle: string = 'short', 
   } else if (dir === 'left') {
     // Profile facing left: single eye, nose on the facing (left) side,
     // hair covering the back (right) side of the head.
-    g[9][9] = 'E'; g[10][7] = 'S'; fill(5, 12, 14, 15, 'H')
+    // A bald agent has no back-of-head hair to show in profile either:
+    // the back fill ran for every style, so a bald agent — skin across
+    // rows 5-12 in the front and back views — grew a 16-pixel hair
+    // slab on the back of its head whenever it faced sideways (Diana,
+    // Kayla and Rosa render bald, and walk ±x in profile constantly).
+    // The same guard the 'up' view already applies to its back fill.
+    g[9][9] = 'E'; g[10][7] = 'S'; if (hairStyle !== 'bald') fill(5, 12, 14, 15, 'H')
   } else {
     // Profile facing right: mirrored nose/hair, not a flip of the front.
-    g[9][13] = 'E'; g[10][16] = 'S'; fill(5, 12, 8, 9, 'H')
+    g[9][13] = 'E'; g[10][16] = 'S'; if (hairStyle !== 'bald') fill(5, 12, 8, 9, 'H')
   }
   // Torso: collar, shaded right side, highlighted left edge, belt.
   fill(13, 21, 8, 15, 'T')

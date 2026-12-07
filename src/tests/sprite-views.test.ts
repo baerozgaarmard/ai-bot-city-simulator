@@ -14,6 +14,41 @@ describe('sprite view rendering', () => {
     expect(rows[0].slice(8, 16)).toBe('HHHHHHHH')
     expect(rows[1].slice(8, 16)).toBe('HHHHHHHH')
   })
+  it('a bald agent shows skin, not hair, on the back of the head in profile views', () => {
+    // Regression: the profile branches filled the back of the head
+    // with hair for every style, so a bald agent — skin across rows
+    // 5-12 in the front and back views — grew a 16-pixel hair slab
+    // there whenever it faced sideways. Diana, Kayla and Rosa render
+    // bald and walk ±x in profile constantly, so they gained hair
+    // every time they turned side-on. The profile back fill now
+    // carries the same bald guard the 'up' view already had.
+    for (const dir of ['left', 'right'] as const) {
+      const rows = charPixels(dir, 'idle', 'bald')
+      // No hair anywhere on the head block, and the back columns the
+      // old fill painted are skin (row 9 keeps its eye, so the slice
+      // is not uniformly skin).
+      expect(rows.slice(5, 13).join('')).not.toContain('H')
+      const back = dir === 'left' ? [14, 16] : [8, 10]
+      for (let r = 5; r <= 12; r++) expect(rows[r].slice(back[0], back[1]), `${dir} row ${r}`).toBe('SS')
+      // The thin strip on top stays hair, like the other views.
+      expect(rows[0].slice(8, 16)).toBe('HHHHHHHH')
+      expect(rows[1].slice(8, 16)).toBe('HHHHHHHH')
+      // The profile face survives: eye and nose on the facing side.
+      if (dir === 'left') { expect(rows[9][9]).toBe('E'); expect(rows[10][7]).toBe('S') }
+      else { expect(rows[9][13]).toBe('E'); expect(rows[10][16]).toBe('S') }
+      // A cap or hat does not bring the slab back.
+      for (const kind of ['cap', 'hat'] as const) {
+        const acc = applyAccessory(rows, kind, dir)
+        expect(acc.slice(5, 13).join('')).not.toContain('H')
+      }
+    }
+    // Haired styles keep their back-of-head hair in profile: the
+    // guard is bald-only, not a removal of the fill.
+    const shortLeft = charPixels('left', 'idle', 'short')
+    for (let r = 5; r <= 12; r++) expect(shortLeft[r].slice(14, 16)).toBe('HH')
+    const shortRight = charPixels('right', 'idle', 'short')
+    for (let r = 5; r <= 12; r++) expect(shortRight[r].slice(8, 10)).toBe('HH')
+  })
   it('haired styles still show hair on the back of the head', () => {
     for (const style of ['short', 'bob', 'bun', 'long', 'ponytail', 'curly'] as const) {
       const rows = charPixels('up', 'idle', style)
