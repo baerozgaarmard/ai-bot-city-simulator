@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { engine } from '../simulation/engine'
 import { GRID_W, GRID_H, LOCATIONS, CROSSWALKS, roadAt, roadKind, sidewalkAt } from '../simulation/map'
 import { useUI } from '../stores/store'
-import { spritePixels, tileSlotOffset, type Dir, type Frame } from './sprites'
+import { spritePixels, spritePixelOpaque, tileSlotOffset, type Dir, type Frame } from './sprites'
 import { buildAllTextures } from './textures'
 
 export const iso = (x: number, y: number) => ({ sx: 480 + (x - y) * 32, sy: 80 + (x + y) * 16 })
@@ -235,7 +235,25 @@ export class PhaserScene extends Phaser.Scene {
     const ring = this.add.image(0, 0, 'shadow').setOrigin(0.5, 1).setDepth(0).setScale(1.4, 1.4); ring.setTint(0xfacc15); ring.setAlpha(0.6); ring.setVisible(false)
     const sprite = this.add.sprite(0, 0, `agent-${a.id}-down-idle`).setOrigin(0.5, 1).setScale(1.15)
     sprite.texture.setFilter(Phaser.Textures.FilterMode.NEAREST)
-    sprite.setInteractive(); sprite.on('pointerdown', () => useUI.getState().select(a.id))
+    // Pixel-perfect hit test (see spritePixelOpaque): the default hit
+    // area is the whole 48x64 frame, transparent corners included, and
+    // slot-offset neighbours' frames overlap it — clicking this agent's
+    // visible pixels selected a neighbour whose bounds covered the
+    // point, and clicking empty ground inside the frame selected this
+    // agent. The callback tests the pixel grid of the facing/frame
+    // currently drawn, cached per combination (16 grids at most) so
+    // pointermove hit checks stay cheap; Phaser's top-only picking
+    // then falls through transparent pixels to the agent actually
+    // visible at the point.
+    const hitRows = new Map<string, string[]>()
+    sprite.setInteractive(new Phaser.Geom.Rectangle(0, 0, 48, 64), (_hitArea: Phaser.Geom.Rectangle, x: number, y: number) => {
+      const o = this.agentObjs.get(a.id); if (!o) return false
+      const key = `${o.facing}-${o.frame}`
+      let rows = hitRows.get(key)
+      if (!rows) { rows = spritePixels(a.role, o.facing, o.frame, index).rows; hitRows.set(key, rows) }
+      return spritePixelOpaque(rows, x, y)
+    })
+    sprite.on('pointerdown', () => useUI.getState().select(a.id))
     const label = this.add.text(0, -28, a.name, { fontSize: '10px', color: '#fff', backgroundColor: '#111827' }).setOrigin(0.5)
     this.agentObjs.set(id, { sprite, shadow, ring, label, prevX: a.pos.x, prevY: a.pos.y, facing: 'down', frame: 'idle', timer: 0 })
   }

@@ -190,6 +190,23 @@ export function spritePixels(role: string, dir: Dir, frame: Frame, agentIndex: n
   return { rows, colors: paletteColors(p, SKIN_TONES[agentIndex % SKIN_TONES.length], HAIR_COLORS[agentIndex % HAIR_COLORS.length]) }
 }
 export function countPixels(rows: string[], ch: string): number { return rows.join('').split(ch).length - 1 }
+// Pixel-perfect sprite hit test: is the frame-space point (x, y) —
+// 48x64 texture px, 2px per grid cell — on an opaque cell of this
+// grid? PhaserScene uses it as the sprite's hit-area callback.
+// Phaser's default hit area is the whole texture frame, transparent
+// corners included, and slot-offset co-located sprites overlap those
+// frames heavily (55px-wide bounds on 22px slot spacing), so clicking
+// one agent's visible arm or face selected whichever neighbour's
+// bounds also covered the point and sat higher in depth order —
+// 51.7% of visible-pixel sample points in an 8-agent group picked
+// the wrong agent in a probe, and empty ground inside a frame
+// selected its agent too. Reading the same grid the sprite is drawn
+// from makes the topmost visible pixel win. Out-of-frame points
+// miss, so the callback needs no separate bounds check.
+export function spritePixelOpaque(rows: string[], x: number, y: number): boolean {
+  const ch = rows[Math.floor(y / 2)]?.[Math.floor(x / 2)]
+  return ch !== undefined && ch !== '.'
+}
 // Screen offset for one stationary agent among `count` sharing a tile.
 // Every activity stands the agent exactly on its location's entrance
 // tile, so co-located agents — office workers on shift, sleepers at
