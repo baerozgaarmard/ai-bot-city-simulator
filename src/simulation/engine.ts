@@ -1691,7 +1691,35 @@ export class SimEngine {
       const t: any = (a as any)._target
       if (a.state === 'Idle') {
         a.dest = null
-        if (t && (t.state !== 'Socializing' || Math.round(a.pos.x) !== t.loc.entrance.x || Math.round(a.pos.y) !== t.loc.entrance.y)) { (a as any)._target = undefined; a.activityUntil = 0; a.cooldownUntil = 0 }
+        // An Idle agent's Socializing target is genuine only inside
+        // the post-conversation cooldown that created it: the
+        // release sets cooldownUntil five minutes out and the
+        // decision tick resolves the outing — resume or complete —
+        // in the tick the cooldown is reached, so live operation
+        // only ever holds the pair with cooldownUntil 1-5 minutes
+        // ahead (4,655-4,735 Idle-with-target ticks per 30k-minute
+        // probe on three seeds, every one inside that window), an
+        // integer activityUntil, and a window that cannot have
+        // passed before the cooldown started (a window already past
+        // at release is completed by the release itself, target
+        // cleared). The checks above only asked where the agent
+        // stands, so a hand-edited save holding an Idle agent at
+        // the park entrance with an expired Socializing window and
+        // no cooldown loaded — and the first decision tick banked
+        // the outing it never took: "Socialize at Central Park"
+        // recorded and completed +1 within 3 minutes of the load,
+        // the phantom completion the expired-window repair closed
+        // for Socializing agents, reached through the Idle state
+        // that repair must exempt for the genuine cooldown case. A
+        // fractional window completed the same way, and a forged
+        // 30-minute cooldown only delayed the phantom. Drop a
+        // target outside the genuine shape like any other stale
+        // one; a real save is never touched: its post-conversation
+        // agents sit inside the cooldown by construction, paused
+        // ones included (their timers shift together).
+        const liveOuting = t?.state === 'Socializing' && Math.round(a.pos.x) === t.loc.entrance.x && Math.round(a.pos.y) === t.loc.entrance.y
+          && Number.isInteger(a.activityUntil) && a.cooldownUntil > this.simMinutes && a.cooldownUntil <= this.simMinutes + 5 && a.activityUntil > a.cooldownUntil - 5
+        if (t && !liveOuting) { (a as any)._target = undefined; a.activityUntil = 0; a.cooldownUntil = 0 }
       } else a.dest = t ? { ...t.loc.entrance } : null
     }
     // The repairs above can leave an agent describing an activity it

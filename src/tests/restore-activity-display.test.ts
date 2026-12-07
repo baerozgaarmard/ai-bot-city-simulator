@@ -68,6 +68,9 @@ describe('restore() normalizes activity and thought for target-holding agents', 
     saved.state = 'Idle'
     saved.activity = 'Working hard'
     saved.thought = 'Working hard at the office.'
+    // The genuine post-conversation shape: still inside the
+    // 5-minute cooldown the release sets.
+    saved.cooldownUntil = s.simMinutes + 5
     e.restore(s)
     const restored = e.agents.find(a => a.id === soc.id)!
     expect((restored as any)._target).toBeDefined()

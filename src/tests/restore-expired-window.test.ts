@@ -107,7 +107,9 @@ describe('restore() repairs expired activity windows', () => {
     a.state = 'Idle'
     a.activity = 'Finished conversation'
     a.activityUntil = s.simMinutes - 1
-    a.cooldownUntil = 0
+    // The genuine shape: the window passed during the 5-minute
+    // post-conversation cooldown, which is still running.
+    a.cooldownUntil = s.simMinutes + 3
     e.restore(s)
     const restored = e.agents[0]
     expect((restored as any)._target).toBeDefined()

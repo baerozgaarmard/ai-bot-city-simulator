@@ -80,7 +80,7 @@ describe('restore() canonicalizes a saved activity duration', () => {
     const a = snap.agents[0]
     a.state = 'Idle'; a.activity = 'Finished conversation'; a.goal = 'Socialize'; a.intention = 'Socialize'
     a.pos = { x: 10, y: 8 }; a.path = []; a.dest = null
-    a.energy = 90; a.hunger = 10; a.cooldownUntil = 0
+    a.energy = 90; a.hunger = 10; a.cooldownUntil = snap.simMinutes + 5
     a.activityUntil = snap.simMinutes + 240
     a._target = { loc: { id: 'park', name: 'Central Park', entrance: { x: 10, y: 8 } }, state: 'Socializing', activity: 'Socializing', durationMin: 240 }
     const e = new SimEngine(7)
