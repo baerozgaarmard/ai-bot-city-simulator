@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { engine } from '../simulation/engine'
 import { GRID_W, GRID_H, LOCATIONS, CROSSWALKS, roadAt, roadKind, sidewalkAt } from '../simulation/map'
 import { useUI } from '../stores/store'
-import { spritePixels, spritePixelOpaque, tileSlotOffset, type Dir, type Frame } from './sprites'
+import { spritePixels, spritePixelOpaque, tileSlotOffset, pathLineDepth, type Dir, type Frame } from './sprites'
 import { buildAllTextures } from './textures'
 
 export const iso = (x: number, y: number) => ({ sx: 480 + (x - y) * 32, sy: 80 + (x + y) * 16 })
@@ -347,7 +347,10 @@ export class PhaserScene extends Phaser.Scene {
       o.label.setPosition(gx, gy - 86); o.label.setDepth(gy + 3)
       o.label.setText(ui.showThoughts ? `${a.name}\n${a.state}` : a.name)
       if (ui.showPaths && ui.selectedId === a.id && a.path.length && this.pathG) {
-        this.pathG.clear(); this.pathG.lineStyle(2, 0xfacc15, 0.9); this.pathG.setDepth(sy + 0.4); this.pathG.beginPath(); this.pathG.moveTo(sx, sy)
+        // Depth from the whole route, not the agent's tile (see
+        // pathLineDepth): at agent sy + 0.4 the line rendered under
+        // every ground tile south of the agent and disappeared.
+        this.pathG.clear(); this.pathG.lineStyle(2, 0xfacc15, 0.9); this.pathG.setDepth(pathLineDepth([sy, ...a.path.map(p => iso(p.x, p.y).sy)])); this.pathG.beginPath(); this.pathG.moveTo(sx, sy)
         for (const p of a.path) { const pp = iso(p.x, p.y); this.pathG.lineTo(pp.sx, pp.sy) } this.pathG.strokePath()
       } else if (this.pathG && ui.selectedId === a.id) { this.pathG.clear() }
     }

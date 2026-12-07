@@ -225,6 +225,20 @@ export function tileSlotOffset(slot: number, count: number): { dx: number; dy: n
   const stepY = rows === 1 ? 0 : Math.min(11, 32 / (rows - 1))
   return { dx: (slot % cols - (cols - 1) / 2) * stepX, dy: (Math.floor(slot / cols) - (rows - 1) / 2) * stepY }
 }
+// Depth for the selected agent's path line, from the iso sy of the
+// agent and every waypoint it crosses. Ground tiles carry depth =
+// their own sy, so the line's old depth (agent sy + 0.4, the "just
+// above ground" slot for the agent's tile) put it under every tile
+// south of the agent: the cafe-to-residential walk's line sat under
+// all 9 waypoint ground tiles and vanished past the agent's own tile
+// row, so path visualization only ever showed northbound walks. One
+// Graphics object has one depth, so the line takes the southernmost
+// sy along the path + 0.4 — above every ground tile it crosses,
+// still below the props (sy + 0.5), buildings (sy + 1) and agent
+// sprites (sy + 2) standing on those tiles.
+export function pathLineDepth(sys: number[]): number {
+  return Math.max(...sys) + 0.4
+}
 // Building styles, one per location id. Stories drive texture height in textures.ts.
 export interface BuildingStyle { kind: string; wall: string; roof: string; trim: string; stories: number; awning: string | null }
 export const BUILDING_STYLES: Record<string, BuildingStyle> = {
