@@ -309,6 +309,14 @@ export class SimEngine {
     return scored.slice(0, 5).map(x => x.m)
   }
   relevanceWhy(m: Memory, otherId?: string) { return otherId && m.agentIds.includes(otherId) ? 'Shares a participant with this agent' : `Importance ${m.importance}, tick ${m.tick}` }
+  /** Who an agent is currently conversing with, or null when it is not
+   * in a conversation. The conv map is the only record of pairings
+   * (tryPair writes both sides together), and the renderer needs the
+   * partner to orient conversing sprites toward each other instead of
+   * leaving them facing their direction of arrival. A restored
+   * Conversing agent whose timers a load cleared has no entry until
+   * the release guard runs, so it reports null for that one tick. */
+  conversationPartner(id: string): string | null { return this.conv.get(id)?.other ?? null }
   private seedAgents() {
     this.agents = SEED_AGENTS.map(([name, role, soc, en, cur, routine, home, work], i) => {
       const loc = LOCATIONS.find(l => l.id === home)!

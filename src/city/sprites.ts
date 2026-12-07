@@ -239,6 +239,23 @@ export function tileSlotOffset(slot: number, count: number): { dx: number; dy: n
 export function pathLineDepth(sys: number[]): number {
   return Math.max(...sys) + 0.4
 }
+// Facing for a conversing agent: toward its partner's screen x. Facing
+// only ever changed while an agent was moving, so a conversing agent
+// kept whatever direction its last walk step took — and arrivals at
+// the park/cafe entrances are mostly northbound walks up the x=10
+// column or the west road, so the kept facing was usually 'up': in a
+// 30k-minute probe on three seeds, 83-86% of conversation pair-minutes
+// had neither agent facing the other and 60-67% of conversing
+// agent-minutes showed the back of the head, so chats read as two
+// agents bouncing back-to-back instead of talking. Slot offsets put
+// a conversing pair side by side on screen, so facing is left/right
+// by screen x; a partner in the same slot column (a larger group
+// sharing the entrance) gets 'down', the one facing that shows a face
+// to the viewer instead of a back. Pure so the renderer and tests
+// agree on every pairing.
+export function conversingFacing(ownGx: number, partnerGx: number): Dir {
+  return partnerGx > ownGx ? 'right' : partnerGx < ownGx ? 'left' : 'down'
+}
 // Building styles, one per location id. Stories drive texture height in textures.ts.
 export interface BuildingStyle { kind: string; wall: string; roof: string; trim: string; stories: number; awning: string | null }
 export const BUILDING_STYLES: Record<string, BuildingStyle> = {

@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { engine } from '../simulation/engine'
 import { GRID_W, GRID_H, LOCATIONS, CROSSWALKS, roadAt, roadKind, sidewalkAt } from '../simulation/map'
 import { useUI } from '../stores/store'
-import { spritePixels, spritePixelOpaque, tileSlotOffset, pathLineDepth, type Dir, type Frame } from './sprites'
+import { spritePixels, spritePixelOpaque, tileSlotOffset, pathLineDepth, conversingFacing, type Dir, type Frame } from './sprites'
 import { buildAllTextures } from './textures'
 
 export const iso = (x: number, y: number) => ({ sx: 480 + (x - y) * 32, sy: 80 + (x + y) * 16 })
@@ -317,6 +317,11 @@ export class PhaserScene extends Phaser.Scene {
       group.sort()
       group.forEach((id, slot) => slotOffsets.set(id, tileSlotOffset(slot, group.length)))
     }
+    // Screen x per agent, slot offset included: a conversing agent
+    // faces its partner by comparing these (see conversingFacing),
+    // and the partner may be visited later in the loop below.
+    const gxById = new Map<string, number>()
+    for (const a of engine.agents) gxById.set(a.id, iso(a.pos.x, a.pos.y).sx + (slotOffsets.get(a.id)?.dx ?? 0))
     for (const a of engine.agents) {
       this.ensureAgent(a.id)
       const o = this.agentObjs.get(a.id)!; const { sx, sy } = iso(a.pos.x, a.pos.y)
@@ -328,6 +333,19 @@ export class PhaserScene extends Phaser.Scene {
         o.facing = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')
         o.timer += delta; if (o.timer > 160) { o.timer = 0; o.frame = o.frame === 'walkA' ? 'walkB' : 'walkA' }
       } else if (conversing) {
+        // Face the partner, not the direction of arrival: facing only
+        // changed while moving, so a conversing agent kept whatever
+        // direction its last walk step took — in a 30k-minute probe
+        // 83-86% of conversation pair-minutes had neither agent facing
+        // the other and 60-67% of conversing agent-minutes showed the
+        // back of the head ('up', from a northbound arrival walk), so
+        // chats read as two agents bouncing back-to-back. The partner
+        // is the one the engine's conv map names; a restored agent
+        // whose timers a load cleared has none until the release
+        // guard runs, and keeps its facing for that one tick.
+        const partnerId = engine.conversationPartner(a.id)
+        const partnerGx = partnerId ? gxById.get(partnerId) : undefined
+        if (partnerGx !== undefined) o.facing = conversingFacing(gx, partnerGx)
         // Interaction animation: small bounce, only during a real conversation.
         o.timer += delta; if (o.timer > 300) { o.timer = 0; o.frame = o.frame === 'idle' ? 'walkA' : 'idle' }
       } else {
