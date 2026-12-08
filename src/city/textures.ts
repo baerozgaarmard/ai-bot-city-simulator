@@ -200,7 +200,15 @@ function treeTexture(scene: Phaser.Scene, kind: typeof TREE_KINDS[number]) {
   const key = `tree-${kind}`; if (scene.textures.exists(key)) return
   const rng = mulberry32(kind.length * 31337 + 3)
   pixelTexture(scene, key, 24, 32, set => {
-    rect(set, 11, 24, 13, 31, '#78350f')
+    // The trunk runs up into the canopy (painted over where they
+    // overlap): it used to start at row 24, but the oak/blossom
+    // clusters end around row 19-21, the maple layers at row 18 and
+    // the willow strands as high as row 15 — so those canopies
+    // floated detached above their trunks with a transparent gap of
+    // up to 8px (the trunk was a separate 24-cell component in every
+    // one of those textures). Pine tiers and the birch canopy reach
+    // the old trunk top, which is why only they were connected.
+    rect(set, 11, 10, 13, 31, '#78350f')
     if (kind === 'pine') {
       for (let tier = 0; tier < 3; tier++) { const y0 = 4 + tier * 7, w = 10 - tier * 2; for (let y = y0; y < y0 + 7; y++) for (let x = 12 - (y - y0) - 1; x <= 12 + (y - y0); x++) if (x >= 12 - w && x <= 12 + w) set(x, y, rng() < 0.8 ? '#15803d' : '#166534') }
     } else if (kind === 'willow') {
@@ -209,7 +217,6 @@ function treeTexture(scene: Phaser.Scene, kind: typeof TREE_KINDS[number]) {
       for (let x = 6; x <= 18; x += 3) set(x, 5, '#365314')
     } else if (kind === 'maple') {
       // Broad, layered canopy in autumn reds/oranges, stout trunk.
-      rect(set, 11, 22, 13, 31, '#78350f')
       const layers: Array<[number, number, string]> = [[6, 10, '#dc2626'], [4, 14, '#ea580c'], [8, 18, '#f59e0b']]
       for (const [y0, y1, col] of layers) for (let y = y0; y <= y1; y++) for (let x = 12 - (y - y0) - 2; x <= 12 + (y - y0) + 2; x++) if (x >= 2 && x <= 21) set(x, y, rng() < 0.85 ? col : '#b91c1c')
     } else if (kind === 'birch') {
@@ -251,15 +258,28 @@ function vehicleTexture(scene: Phaser.Scene, kind: typeof VEHICLE_KINDS[number])
 function propTexture(scene: Phaser.Scene, kind: typeof PROP_KINDS[number]) {
   const key = `prop-${kind}`; if (scene.textures.exists(key)) return
   pixelTexture(scene, key, key === 'prop-bus-shelter' ? 36 : key === 'prop-fountain' ? 32 : 28, key === 'prop-bus-shelter' ? 28 : key === 'prop-fountain' ? 20 : 28, set => {
-    if (kind === 'bench') { rect(set, 2, 8, 25, 10, '#92400e'); rect(set, 2, 4, 25, 6, '#92400e'); rect(set, 4, 11, 5, 13, '#78350f'); rect(set, 22, 11, 23, 13, '#78350f') }
+    // Every prop is placed by its texture's bottom edge (img origin
+    // 0.5,1 in PhaserScene), so a prop's lowest painted row is its
+    // ground contact: bench, flowerbed and cafe-table used to be
+    // painted in the top half of their 28-row textures (lowest rows
+    // 13/12/13), which put their feet 28-30px above the placement
+    // point — the bench legs sat 22px above their tile's centre, past
+    // the diamond's top vertex, so the props floated over the tile
+    // behind the one they belong to. They are painted down to the
+    // last row now, like the lamp, sign and bin always were, and
+    // their parts connect: the bench backrest hung a row above its
+    // seat with no posts, the cafe chairs ended two rows above the
+    // table leg's foot, and the planter flowers floated two rows
+    // above the box with no stems.
+    if (kind === 'bench') { rect(set, 4, 18, 5, 27, '#78350f'); rect(set, 22, 18, 23, 27, '#78350f'); rect(set, 2, 22, 25, 24, '#92400e'); rect(set, 2, 18, 25, 20, '#92400e') }
     if (kind === 'lamp') { rect(set, 13, 4, 14, 27, '#374151'); rect(set, 14, 4, 20, 5, '#374151'); rect(set, 19, 2, 22, 5, '#facc15'); set(20, 6, '#fef08a'); set(21, 6, '#fef08a') }
     if (kind === 'sign') { rect(set, 13, 8, 14, 27, '#374151'); rect(set, 7, 1, 20, 8, '#1d4ed8'); rect(set, 11, 3, 16, 6, '#f8fafc') }
-    if (kind === 'fountain') { for (let x = 2; x < 30; x++) { set(x, 14, '#9ca3af'); set(x, 15, '#9ca3af') } rect(set, 5, 10, 26, 13, '#38bdf8'); rect(set, 14, 4, 17, 10, '#e7e5e4'); set(15, 2, '#38bdf8'); set(16, 2, '#38bdf8'); set(15, 3, '#7dd3fc') }
-    if (kind === 'flowerbed') { rect(set, 1, 8, 26, 12, '#78350f'); const cols = ['#f472b6', '#facc15', '#ef4444', '#f8fafc']; for (let i = 0; i < 10; i++) { set(3 + i * 2, 6, cols[i % 4]); set(3 + i * 2, 7, '#22c55e') } }
-    if (kind === 'cafe-table') { rect(set, 8, 6, 19, 9, '#f8fafc'); rect(set, 13, 10, 14, 13, '#92400e'); rect(set, 2, 8, 5, 11, '#92400e'); rect(set, 22, 8, 25, 11, '#92400e') }
+    if (kind === 'fountain') { for (let x = 2; x < 30; x++) { set(x, 18, '#9ca3af'); set(x, 19, '#9ca3af') } rect(set, 5, 14, 26, 17, '#38bdf8'); rect(set, 14, 8, 17, 14, '#e7e5e4'); set(15, 6, '#38bdf8'); set(16, 6, '#38bdf8'); set(15, 7, '#7dd3fc') }
+    if (kind === 'flowerbed') { rect(set, 1, 23, 26, 27, '#78350f'); const cols = ['#f472b6', '#facc15', '#ef4444', '#f8fafc']; for (let i = 0; i < 10; i++) { set(3 + i * 2, 21, cols[i % 4]); set(3 + i * 2, 22, '#22c55e') } }
+    if (kind === 'cafe-table') { rect(set, 8, 20, 19, 23, '#f8fafc'); rect(set, 13, 24, 14, 27, '#92400e'); rect(set, 2, 22, 5, 25, '#92400e'); rect(set, 3, 26, 4, 27, '#92400e'); rect(set, 22, 22, 25, 25, '#92400e'); rect(set, 23, 26, 24, 27, '#92400e') }
     if (kind === 'bus-shelter') { rect(set, 3, 4, 5, 27, '#374151'); rect(set, 30, 4, 32, 27, '#374151'); rect(set, 1, 1, 34, 4, '#1c1917'); rect(set, 1, 1, 34, 1, '#e7e5e4'); rect(set, 6, 6, 29, 17, '#bfdbfe'); rect(set, 8, 18, 27, 20, '#92400e'); rect(set, 28, 22, 34, 27, '#1d4ed8') }
     if (kind === 'bin') { rect(set, 9, 8, 18, 24, '#374151'); rect(set, 9, 8, 18, 10, '#4b5563'); rect(set, 8, 6, 19, 8, '#1f2937'); set(13, 14, '#9ca3af'); set(14, 14, '#9ca3af'); rect(set, 10, 25, 17, 27, '#1f2937') }
-    if (kind === 'planter') { rect(set, 2, 16, 25, 24, '#92400e'); rect(set, 2, 16, 25, 18, '#78350f'); for (let i = 0; i < 5; i++) { const x = 4 + i * 4; set(x, 12, '#22c55e'); set(x + 1, 11, '#16a34a'); set(x + 2, 12, '#f472b6'); set(x, 13, '#65a30d'); set(x + 2, 13, '#65a30d') } }
+    if (kind === 'planter') { rect(set, 2, 19, 25, 27, '#92400e'); rect(set, 2, 19, 25, 21, '#78350f'); for (let i = 0; i < 5; i++) { const x = 4 + i * 4; set(x, 15, '#22c55e'); set(x + 1, 14, '#16a34a'); set(x + 2, 15, '#f472b6'); set(x, 16, '#65a30d'); set(x + 1, 15, '#22c55e'); set(x + 2, 16, '#65a30d'); set(x + 1, 16, '#16a34a'); set(x + 1, 17, '#16a34a'); set(x + 1, 18, '#16a34a') } }
   })
 }
 // Centralized loader: builds every manifest texture once, validates it.
