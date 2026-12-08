@@ -88,11 +88,26 @@ function tileTexture(scene: Phaser.Scene, kind: typeof TILE_KINDS[number], varia
       set(x, y, c)
     }
     // Dashed yellow centreline along the road's own iso diagonal.
+    // The marking painters below run after the ground loop, so they
+    // need the loop's diamond clip themselves: unclipped, the
+    // centreline painted 10 cells outside the diamond (20 on a
+    // cross, 58 white cells on a crosswalk) while every other tile
+    // kind paints none — and those cells land on neighbouring tiles,
+    // the west-end cells painting over the previous tile's dash gap.
+    // The dash phase is 8 on / 8 off (period 16), not 6/6: one
+    // texture serves every road tile, and the iso step between tiles
+    // is 16 cells, so only a period dividing 16 continues across a
+    // tile boundary — period 12 merged boundary dashes into 10-cell
+    // runs with the gap filled by the next tile's stray cells. The
+    // line segment inside one diamond spans x 8-23, and the segment
+    // outside it is the neighbouring tile's own centreline territory,
+    // painted by that tile's texture.
+    const inDiamond = (x: number, y: number) => Math.abs(x - 15.5) / 16 + Math.abs(y - 7.5) / 8 <= 1
     const centreline = (slope: 1 | -1) => {
       for (let x = 2; x < 30; x++) {
         const yLine = 7.5 + slope * 0.5 * (x - 15.5)
         const y = Math.round(yLine)
-        if (Math.floor(x / 6) % 2 === 0 && y >= 0 && y < 16) set(x, y, '#facc15')
+        if (Math.floor(x / 8) % 2 === 0 && inDiamond(x, y)) set(x, y, '#facc15')
       }
     }
     if (kind === 'asphalt-x' || kind === 'asphalt-cross') centreline(1)
@@ -104,7 +119,11 @@ function tileTexture(scene: Phaser.Scene, kind: typeof TILE_KINDS[number], varia
       const bar = (dx: number, dy: number, ox: number, oy: number) => {
         for (let t = -7; t <= 7; t++) {
           const x = Math.round(15.5 + ox + dx * t), y = Math.round(7.5 + oy + dy * t)
-          if (x >= 0 && x < 32 && y >= 0 && y < 16) { set(x, y, '#f8fafc'); if (y + 1 < 16) set(x, y + 1, '#f8fafc') }
+          // Same diamond clip as the centreline: bar ends past the
+          // diamond painted white stripes onto neighbouring road
+          // tiles, past the intersection the crosswalk marks.
+          if (inDiamond(x, y)) set(x, y, '#f8fafc')
+          if (inDiamond(x, y + 1)) set(x, y + 1, '#f8fafc')
         }
       }
       for (const o of [-9, 0, 9]) {
