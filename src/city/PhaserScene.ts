@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { engine } from '../simulation/engine'
 import { GRID_W, GRID_H, LOCATIONS, CROSSWALKS, roadAt, roadKind, sidewalkAt } from '../simulation/map'
 import { useUI } from '../stores/store'
-import { spritePixels, spritePixelOpaque, tileSlotOffset, pathLineDepth, conversingFacing, type Dir, type Frame } from './sprites'
+import { spritePixels, spritePixelOpaque, tileSlotOffset, labelSlotOffset, pathLineDepth, conversingFacing, type Dir, type Frame } from './sprites'
 import { buildAllTextures } from './textures'
 
 export const iso = (x: number, y: number) => ({ sx: 480 + (x - y) * 32, sy: 80 + (x + y) * 16 })
@@ -317,6 +317,21 @@ export class PhaserScene extends Phaser.Scene {
       group.sort()
       group.forEach((id, slot) => slotOffsets.set(id, tileSlotOffset(slot, group.length)))
     }
+    // Name labels spread on their own grid (see labelSlotOffset):
+    // at the sprite slots they covered each other — a conversing
+    // pair's labels sit 22px apart against ~60px of two-line text
+    // with an opaque background, so one name hid part of the other
+    // for every pair and group. Set each label's text first so its
+    // measured width is this frame's, then space each group's
+    // labels by its widest label.
+    const labelOffsets = new Map<string, { dx: number; dy: number }>()
+    for (const a of engine.agents) { this.ensureAgent(a.id); this.agentObjs.get(a.id)!.label.setText(ui.showThoughts ? `${a.name}\n${a.state}` : a.name) }
+    for (const group of stationaryGroups.values()) {
+      if (group.length < 2) continue
+      const maxW = Math.max(...group.map(id => this.agentObjs.get(id)!.label.width))
+      const maxH = Math.max(...group.map(id => this.agentObjs.get(id)!.label.height))
+      group.forEach((id, slot) => labelOffsets.set(id, labelSlotOffset(slot, group.length, maxW, maxH)))
+    }
     // Screen x per agent, slot offset included: a conversing agent
     // faces its partner by comparing these (see conversingFacing),
     // and the partner may be visited later in the loop below.
@@ -362,8 +377,12 @@ export class PhaserScene extends Phaser.Scene {
       o.sprite.setPosition(gx, gy + bounce); o.sprite.setDepth(gy + 2)
       o.shadow.setPosition(gx, gy); o.shadow.setDepth(gy + 0.1)
       o.ring.setPosition(gx, gy); o.ring.setDepth(gy + 0.15); o.ring.setVisible(ui.selectedId === a.id)
-      o.label.setPosition(gx, gy - 86); o.label.setDepth(gy + 3)
-      o.label.setText(ui.showThoughts ? `${a.name}\n${a.state}` : a.name)
+      const lo = labelOffsets.get(a.id) ?? { dx: 0, dy: 0 }
+      // Depth follows the label row only downward: a northern row
+      // keeps the agent's label depth (gy + 3, in front of the
+      // building at its tile), while a southern row sits lower on
+      // screen and must stay in front of what is behind it there.
+      o.label.setPosition(gx + lo.dx, gy - 86 + lo.dy); o.label.setDepth(gy + 3 + Math.max(0, lo.dy))
       if (ui.showPaths && ui.selectedId === a.id && a.path.length && this.pathG) {
         // Depth from the whole route, not the agent's tile (see
         // pathLineDepth): at agent sy + 0.4 the line rendered under

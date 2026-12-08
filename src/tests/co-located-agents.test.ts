@@ -75,7 +75,10 @@ describe('co-located stationary agents', () => {
     expect(update).toMatch(/o\.sprite\.setPosition\(gx, gy \+ bounce\)/)
     expect(update).toMatch(/o\.shadow\.setPosition\(gx, gy\)/)
     expect(update).toMatch(/o\.ring\.setPosition\(gx, gy\)/)
-    expect(update).toMatch(/o\.label\.setPosition\(gx, gy - 86\)/)
+    // Labels follow the slot position plus their own label-grid
+    // offset (labelSlotOffset), so co-located names do not cover
+    // each other the way they did at the bare slot position.
+    expect(update).toMatch(/o\.label\.setPosition\(gx \+ lo\.dx, gy - 86 \+ lo\.dy\)/)
     // Walking agents are excluded from the stationary groups.
     expect(update).toMatch(/if \(a\.path\.length\) continue/)
   })

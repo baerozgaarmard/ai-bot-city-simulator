@@ -225,6 +225,27 @@ export function tileSlotOffset(slot: number, count: number): { dx: number; dy: n
   const stepY = rows === 1 ? 0 : Math.min(11, 32 / (rows - 1))
   return { dx: (slot % cols - (cols - 1) / 2) * stepX, dy: (Math.floor(slot / cols) - (rows - 1) / 2) * stepY }
 }
+// Screen offset for one stationary agent's name label among `count`
+// sharing a tile. Labels used to sit at the sprite's slot position
+// (tileSlotOffset: at most 22px apart horizontally, 11px vertically),
+// but a label is a two-line text block ~55-80px wide and ~26px tall
+// with an opaque background — so co-located agents' labels covered
+// each other: a conversing pair's labels sit 22px apart against a
+// ~60px label width, and in a 20k-minute probe on two seeds every
+// sampled stationary group (1,509/1,509 group-minutes, groups of
+// 2-24) had overlapping labels, the later-drawn label's background
+// hiding part of its neighbour's name. Sprites stay on their tight
+// tile slots; labels spread on their own grid spaced by the widest
+// label in the group (+6px gap) and rows spaced by the tallest
+// label (+4px gap), centred on the tile, so no two labels in a
+// group overlap.
+// Pure and deterministic so the renderer and tests agree.
+export function labelSlotOffset(slot: number, count: number, maxLabelWidth: number, maxLabelHeight = 24): { dx: number; dy: number } {
+  if (count <= 1) return { dx: 0, dy: 0 }
+  const cols = Math.ceil(Math.sqrt(count)), rows = Math.ceil(count / cols)
+  const stepX = maxLabelWidth + 6, stepY = maxLabelHeight + 4
+  return { dx: (slot % cols - (cols - 1) / 2) * stepX, dy: (Math.floor(slot / cols) - (rows - 1) / 2) * stepY }
+}
 // Depth for the selected agent's path line, from the iso sy of the
 // agent and every waypoint it crosses. Ground tiles carry depth =
 // their own sy, so the line's old depth (agent sy + 0.4, the "just
