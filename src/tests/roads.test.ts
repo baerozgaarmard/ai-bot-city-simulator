@@ -19,8 +19,9 @@ describe('road network', () => {
   it('tiles with exactly one graph neighbour are only boundary or destination termini', () => {
     const termini = ROAD_TILES.filter(([x, y]) => graphNeighbours(x, y).length === 1).map(([x, y]) => `${x},${y}`).sort()
     // Map boundaries (0,7),(21,7),(10,0),(10,15); destination termini:
-    // cafe (6,3), restaurant (18,5), bus (11,13), townhall (16,12).
-    expect(termini).toEqual(['0,7', '10,0', '10,15', '11,13', '16,12', '18,5', '21,7', '6,3'])
+    // cafe (6,3), restaurant (18,5), bus (12,13) — the south road's end,
+    // serving the bus entrance at (12,14) — townhall (16,12).
+    expect(termini).toEqual(['0,7', '10,0', '10,15', '12,13', '16,12', '18,5', '21,7', '6,3'])
   })
   it('the road graph is connected through roads and the park path', () => {
     const seen = new Set<string>(['0,7']); const queue = [[0, 7]]

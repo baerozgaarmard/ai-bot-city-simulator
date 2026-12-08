@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { tileSlotOffset } from '../city/sprites'
 import { SimEngine } from '../simulation/engine'
+import { LOCATIONS } from '../simulation/map'
 
 // Regression: PhaserScene.update drew every agent at iso(pos) with no
 // per-agent offset. Activities stand agents exactly on their entrance
@@ -37,7 +38,7 @@ describe('co-located stationary agents', () => {
   })
   it('the rush-hour bus queue renders as distinct agents, not one sprite', () => {
     // Seed 42 starts at 08:00: most of the city picks Commute at spawn
-    // and stands on the bus-stop tile (11,13) together.
+    // and stands on the bus entrance tile together.
     const e = new SimEngine(42)
     const acc = { v: 0 }
     for (let i = 0; i < 10; i++) e.step(1, acc)
@@ -48,7 +49,8 @@ describe('co-located stationary agents', () => {
       const g = groups.get(k) ?? []
       g.push(a.id); groups.set(k, g)
     }
-    const busQueue = groups.get('11,13') ?? []
+    const busEntrance = LOCATIONS.find(l => l.id === 'bus')!.entrance
+    const busQueue = groups.get(`${busEntrance.x},${busEntrance.y}`) ?? []
     expect(busQueue.length).toBeGreaterThanOrEqual(10)
     // Apply the renderer's grouping (id-sorted slots per tile) and
     // check no two stationary agents share a screen position.

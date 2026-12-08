@@ -21,16 +21,34 @@ export const LOCATIONS: Location[] = [
   { id: 'shop', name: 'Corner Shop', type: 'shop', entrance: { x: 3, y: 9 }, tiles: [{ x: 1, y: 9 }, { x: 2, y: 9 }, { x: 1, y: 10 }, { x: 2, y: 10 }], actions: ['Shopping'] },
   { id: 'office', name: 'Office Building', type: 'office', entrance: { x: 14, y: 5 }, tiles: [{ x: 14, y: 2 }, { x: 15, y: 2 }, { x: 16, y: 2 }, { x: 14, y: 3 }, { x: 15, y: 3 }, { x: 16, y: 3 }, { x: 14, y: 4 }, { x: 15, y: 4 }, { x: 16, y: 4 }], actions: ['Working'] },
   { id: 'restaurant', name: 'Restaurant', type: 'restaurant', entrance: { x: 18, y: 5 }, tiles: [{ x: 18, y: 2 }, { x: 19, y: 2 }, { x: 18, y: 3 }, { x: 19, y: 3 }], actions: ['Eating'] },
-  { id: 'bus', name: 'Bus Stop', type: 'transit', entrance: { x: 11, y: 13 }, tiles: [{ x: 11, y: 14 }], actions: ['Waiting', 'Commuting'] },
+  // The entrance sits south-east of the shelter tile, in front of the
+  // shelter. It used to be (11,13), on the road north of the shelter
+  // tile (11,14): iso depth grows with x+y, so a waiting agent there
+  // rendered at depth 466 behind the shelter sprite at depth 480.5,
+  // and the shelter's opaque glass panel covered the lower 32px
+  // (43%) of every waiting sprite — the rush-hour queue read as
+  // heads and shoulders poking over the shelter roof (~31k
+  // Commuting/Working/Idle agent-minutes per 30k-minute run on
+  // three seeds; slot rows hid 29-58% of each sprite). At (12,14)
+  // the shallowest slot row still renders at depth 482, in front of
+  // the shelter, so the queue stands visibly in front of the glass
+  // the way townhall workers stand in front of their building. The
+  // south road extends to (12,13) to serve it. Old saves still
+  // load: restore() canonicalizes the target location by id and
+  // snaps a Commuting/Working agent onto the current entrance.
+  { id: 'bus', name: 'Bus Stop', type: 'transit', entrance: { x: 12, y: 14 }, tiles: [{ x: 11, y: 14 }], actions: ['Waiting', 'Commuting'] },
 ]
 // Road network (tile-based, grid coordinates, not screen coordinates).
 // Before this fix the city had only a single cross: y=7 and x=10, with no
 // road reaching any entrance except the park's. Every location entrance
-// is now on a road tile (park entrance on its paved path), and every road
-// tile has a graph neighbour — no isolated tiles, no mid-ground dead ends.
+// is now on a road tile (park entrance on its paved path, bus entrance
+// on the sidewalk tile in front of its shelter, adjacent to the road),
+// and every road tile has a graph neighbour — no isolated tiles, no
+// mid-ground dead ends.
 // Segments: main cross (y=7, x=10), north road (y=5), west road (x=6),
 // shop spur (x=3, y=9), townhall spur (x=15, y=9, then down the west
-// side at x=14 to the front entrance at (16,12)), south road (y=13).
+// side at x=14 to the front entrance at (16,12)), south road (y=13,
+// extended to x=12 to serve the bus entrance at (12,14)).
 // The vertical main road is split by the park (y=8,9): those two tiles
 // stay park paving (the park path), and act as graph connectors, not asphalt.
 const RAW_ROADS: Array<[number, number]> = [
@@ -47,7 +65,7 @@ const RAW_ROADS: Array<[number, number]> = [
   // the building tiles (15-17,10-11) block the direct southward road.
   ...Array.from({ length: 3 }, (_, i) => [14, 10 + i] as [number, number]),
   [15, 12] as [number, number], [16, 12] as [number, number],
-  ...Array.from({ length: 6 }, (_, i) => [6 + i, 13] as [number, number]),
+  ...Array.from({ length: 7 }, (_, i) => [6 + i, 13] as [number, number]),
 ]
 export const ROAD_TILES: Array<[number, number]> = [...new Set(RAW_ROADS.map(([x, y]) => `${x},${y}`))].map(k => k.split(',').map(Number) as [number, number])
 const ROAD_SET = new Set(ROAD_TILES.map(([x, y]) => `${x},${y}`))
@@ -69,7 +87,8 @@ export function roadKind(x: number, y: number): 'asphalt-x' | 'asphalt-y' | 'asp
   return 'asphalt-y'
 }
 // Sidewalk = non-road, non-park ground tile orthogonally adjacent to a road.
-// Entrance tiles are roads themselves, so a sidewalk never covers a doorway.
+// Entrance tiles are roads themselves (the bus entrance is the sidewalk
+// tile in front of its shelter), so a sidewalk never covers a doorway.
 export function sidewalkAt(x: number, y: number) {
   if (roadAt(x, y)) return false
   if (LOCATIONS.some(l => l.tiles.some(t => t.x === x && t.y === y))) return false

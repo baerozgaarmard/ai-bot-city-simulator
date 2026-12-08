@@ -129,8 +129,11 @@ export class PhaserScene extends Phaser.Scene {
         for (const [fx, fy] of [[8.5, 8.5], [10.5, 8.5]] as const) { const p = iso(fx, fy); this.img('prop-flowerbed', p.sx, p.sy + 4, p.sy + 0.5) }
         const w = iso(8.5, 9.5); this.shadow(w.sx, w.sy + 2, w.sy + 0.1); this.img('tree-willow', w.sx, w.sy, w.sy + 0.5)
       } else if (loc.id === 'bus') {
-        // Shelter at prop depth, not building depth: waiting agents stand
-        // at the stop and must not be hidden behind its glass panel.
+        // Shelter at prop depth, not building depth. The entrance sits
+        // south-east of the shelter tile (see map.ts), so waiting agents
+        // render in front of the glass panel instead of behind it —
+        // at the old road entrance north of the shelter the opaque
+        // glass covered the lower 43% of every waiting sprite.
         this.shadow(sx, sy + 2, sy + 0.1, 1.8); this.img('prop-bus-shelter', sx, sy + 6, sy + 0.5); this.img('prop-sign', sx + 28, sy, sy + 0.5)
       } else {
         // Generated art is 240px wide; keep it narrower than the old 144px
