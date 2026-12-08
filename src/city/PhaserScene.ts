@@ -119,7 +119,12 @@ export class PhaserScene extends Phaser.Scene {
         const f = iso(9.5, 8.5); this.img('prop-fountain', f.sx, f.sy + 4, f.sy + 0.5)
         for (const [tx, ty, kind] of [[8, 8, 'oak'], [11, 8, 'pine'], [8, 9, 'blossom'], [11, 9, 'maple']] as const) { const p = iso(tx, ty); this.shadow(p.sx, p.sy + 2, p.sy + 0.1); this.img(`tree-${kind}`, p.sx, p.sy, p.sy + 0.5) }
         for (const [bx, by] of [[9, 8], [10, 9]] as const) { const p = iso(bx, by); this.img('prop-bench', p.sx, p.sy + 6, p.sy + 0.5) }
-        for (const [fx, fy] of [[9, 9], [10, 8]] as const) { const p = iso(fx, fy); this.img('prop-flowerbed', p.sx, p.sy + 4, p.sy + 0.5) }
+        // No flowerbed on the entrance tile (10,8): every park outing
+        // stands there, so the bed sat under every socializing and
+        // conversing agent (43,900 sampled agent-minutes in a
+        // 30k-minute probe). The (9,9) bed and the fractional beds
+        // flanking the fountain carry the planting instead.
+        for (const [fx, fy] of [[9, 9]] as const) { const p = iso(fx, fy); this.img('prop-flowerbed', p.sx, p.sy + 4, p.sy + 0.5) }
         // Gathering spaces flanking the fountain, off-grid decoration only.
         for (const [fx, fy] of [[8.5, 8.5], [10.5, 8.5]] as const) { const p = iso(fx, fy); this.img('prop-flowerbed', p.sx, p.sy + 4, p.sy + 0.5) }
         const w = iso(8.5, 9.5); this.shadow(w.sx, w.sy + 2, w.sy + 0.1); this.img('tree-willow', w.sx, w.sy, w.sy + 0.5)
@@ -147,6 +152,8 @@ export class PhaserScene extends Phaser.Scene {
     // Lamps and parked cars sit on sidewalk tiles beside roads, never in
     // the carriageway itself (V3 put both on road tiles, blocking the
     // visual lane and letting agents appear to walk through parked cars).
+    // Their tiles are blocked in walkableGrid (SOLID_PROP_TILES), so A*
+    // routes around them instead of through them.
     for (const [lx, ly] of [[0, 6], [21, 8], [9, 0], [11, 15], [5, 6], [15, 6]] as const) { const p = iso(lx, ly); this.img('prop-lamp', p.sx, p.sy, p.sy + 0.5) }
     for (const [cx2, cy2, kind, flip] of [[2, 6, 'car-red', 1], [18, 6, 'car-blue', -1], [11, 3, 'van', 1], [11, 12, 'car-yellow', -1]] as const) { const p = iso(cx2, cy2); this.shadow(p.sx, p.sy + 4, p.sy + 0.1, 1.6); this.img(`vehicle-${kind}`, p.sx, p.sy + 6, p.sy + 0.5, flip) }
     for (const [tx, ty, kind] of [[1, 6, 'pine'], [20, 8, 'oak'], [12, 12, 'blossom'], [19, 12, 'willow'], [1, 5, 'maple'], [19, 10, 'birch']] as const) { const p = iso(tx, ty); this.shadow(p.sx, p.sy + 2, p.sy + 0.1); this.img(`tree-${kind}`, p.sx, p.sy, p.sy + 0.5) }

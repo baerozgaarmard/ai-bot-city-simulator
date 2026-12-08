@@ -75,9 +75,39 @@ export function sidewalkAt(x: number, y: number) {
   if (LOCATIONS.some(l => l.tiles.some(t => t.x === x && t.y === y))) return false
   return roadAt(x + 1, y) || roadAt(x - 1, y) || roadAt(x, y + 1) || roadAt(x, y - 1)
 }
+// Solid props drawn on a tile in PhaserScene (park and street trees,
+// parked cars, lamps, bins, planters, the park flowerbed, the two
+// decorative apartment blocks). walkableGrid used to block only
+// building tiles, so A* routed agents straight through these props:
+// the blue car at (18,6) sits directly south of the restaurant
+// entrance and the blossom tree at (12,12) on the straight route to
+// the townhall, and in a 30k-minute probe agents spent 1,937 sampled
+// agent-minutes on the car tile and 1,873 on the tree tile (samples
+// catch roughly every third crossing, so the true crossing counts
+// are higher) — walking through a parked car to reach the
+// restaurant door. Moving the cars onto sidewalk tiles (the V3 fix)
+// never kept agents out of them, because agents path over the whole
+// open grid, not just the roads. Blocking the tiles routes A*
+// around each prop the way it already routes around buildings. Low
+// or ground-level decoration stays walkable: park benches (the park
+// path runs over the (10,9) bench tile), manhole decals, and the
+// fractional/offset props (fountain, cafe tables, signs) that sit
+// between tiles. No entrance or road tile is in this list, so every
+// entrance stays reachable; old saves still load, since restore()
+// snaps a position on a newly blocked tile to the nearest walkable
+// tile and re-routes a saved path that crosses one.
+export const SOLID_PROP_TILES: Array<[number, number]> = [
+  [8, 8], [11, 8], [8, 9], [11, 9], [9, 9], // park trees + flowerbed
+  [1, 6], [20, 8], [12, 12], [19, 12], [1, 5], [19, 10], // street trees
+  [2, 6], [18, 6], [11, 3], [11, 12], // parked cars / van
+  [0, 6], [21, 8], [9, 0], [11, 15], [5, 6], [15, 6], // lamps
+  [7, 6], [14, 6], [2, 8], [17, 12], // bins + planters
+  [1, 1], [20, 14], // decorative apartment blocks
+]
 export function walkableGrid(): boolean[][] {
   const g = Array.from({ length: GRID_H }, () => Array(GRID_W).fill(true))
   for (const loc of LOCATIONS) for (const t of loc.tiles) if (loc.id !== 'park') g[t.y][t.x] = false
+  for (const [x, y] of SOLID_PROP_TILES) g[y][x] = false
   return g
 }
 export function locationAt(pos: Pos): Location | undefined { return LOCATIONS.find(l => l.entrance.x === Math.round(pos.x) && l.entrance.y === Math.round(pos.y)) }

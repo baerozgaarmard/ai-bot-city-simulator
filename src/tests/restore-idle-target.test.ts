@@ -103,6 +103,12 @@ describe('restore() repairs Idle agents holding a Socializing target outside the
     const { e, restored } = stagedIdleOuting((a, s) => {
       a.activityUntil = s.simMinutes + 20
       a.cooldownUntil = s.simMinutes + 5
+      // Pin a rested agent: the staged snapshot can catch Alice at 0
+      // energy mid-meal, and a resumed outing at 0 energy is ended
+      // by the exhaustion interrupt a tick after resuming — correct
+      // live behaviour, but a different path from the phantom
+      // completion this test isolates.
+      a.energy = 80
     })
     expect((restored as any)._target).toBeDefined()
     drive(e, 6)
