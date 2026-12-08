@@ -13,7 +13,7 @@ export const resetCamera = () => sceneRef?.resetView()
 export const getScene = () => sceneRef
 
 const hexNum = (h: string) => parseInt(h.replace('#', ''), 16)
-interface AgentObj { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Image; ring: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; prevX: number; prevY: number; facing: Dir; frame: Frame; timer: number }
+interface AgentObj { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Image; ring: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; prevX: number; prevY: number; facing: Dir; frame: Frame; timer: number; role: string; index: number; hitRows: Map<string, string[]> }
 
 // Depth rule (unified, ground-based): ground = sy, shadow = sy+0.1,
 // props/trees/cars = sy+0.5, buildings = sy+1, agents = sy+2, labels = sy+3.
@@ -237,9 +237,34 @@ export class PhaserScene extends Phaser.Scene {
     this.scale.on('resize', () => this.cameras.main.setViewport(0, 0, this.scale.width, this.scale.height))
   }
   ensureAgent(id: string) {
-    if (this.agentObjs.has(id)) return
     const a = engine.agents.find(x => x.id === id)!; if (!a) return
     const index = engine.agents.indexOf(a)
+    const existing = this.agentObjs.get(id)
+    if (existing) {
+      // A sprite's pixels are its role palette plus its list index
+      // (hair style, skin and hair colour, skirt — see spritePixels),
+      // and both can change under a live id: restore() replaces
+      // engine.agents wholesale, so a save whose Alice is a Chef, or
+      // whose agent order differs from this session's, restores the
+      // same id with a new role or index. The textures are keyed by
+      // id and makeSpriteTextures skips existing keys, so without
+      // this the city kept drawing the pre-load sprite — Alice
+      // worked at the restaurant in a Software Developer's blue top
+      // while her registry avatar, rendered from the live role and
+      // index, wore the Chef's whites and hat. Regenerate on drift,
+      // the same remove-then-rebuild the prune path uses for agents
+      // that leave the world; update() re-textures the sprite from
+      // the regenerated keys on the same frame.
+      if (existing.role !== a.role || existing.index !== index) {
+        for (const dir of ['down', 'up', 'left', 'right'] as const) for (const frame of ['idle', 'idleB', 'walkA', 'walkB'] as const) {
+          const key = `agent-${id}-${dir}-${frame}`
+          if (this.textures.exists(key)) this.textures.remove(key)
+        }
+        this.makeSpriteTextures(a, index)
+        existing.role = a.role; existing.index = index; existing.hitRows.clear()
+      }
+      return
+    }
     this.makeSpriteTextures(a, index)
     const shadow = this.shadow(0, 0, 0, 0.8)
     const ring = this.add.image(0, 0, 'shadow').setOrigin(0.5, 1).setDepth(0).setScale(1.4, 1.4); ring.setTint(0xfacc15); ring.setAlpha(0.6); ring.setVisible(false)
@@ -255,17 +280,23 @@ export class PhaserScene extends Phaser.Scene {
     // pointermove hit checks stay cheap; Phaser's top-only picking
     // then falls through transparent pixels to the agent actually
     // visible at the point.
-    const hitRows = new Map<string, string[]>()
     sprite.setInteractive(new Phaser.Geom.Rectangle(0, 0, 48, 64), (_hitArea: Phaser.Geom.Rectangle, x: number, y: number) => {
       const o = this.agentObjs.get(a.id); if (!o) return false
       const key = `${o.facing}-${o.frame}`
-      let rows = hitRows.get(key)
-      if (!rows) { rows = spritePixels(a.role, o.facing, o.frame, index).rows; hitRows.set(key, rows) }
+      // Read the identity off the AgentObj, not the agent captured
+      // when the sprite was created: restore() replaces the agent
+      // objects, so the captured one's role is the pre-load role —
+      // the hit test would keep testing the old sprite's pixels
+      // (a Chef's hat brim clickable where the drawn sprite has
+      // none, or the reverse) after ensureAgent regenerates the
+      // textures for the restored role/index.
+      let rows = o.hitRows.get(key)
+      if (!rows) { rows = spritePixels(o.role, o.facing, o.frame, o.index).rows; o.hitRows.set(key, rows) }
       return spritePixelOpaque(rows, x, y)
     })
     sprite.on('pointerdown', () => useUI.getState().select(a.id))
     const label = this.add.text(0, -28, a.name, { fontSize: '10px', color: '#fff', backgroundColor: '#111827' }).setOrigin(0.5)
-    this.agentObjs.set(id, { sprite, shadow, ring, label, prevX: a.pos.x, prevY: a.pos.y, facing: 'down', frame: 'idle', timer: 0 })
+    this.agentObjs.set(id, { sprite, shadow, ring, label, prevX: a.pos.x, prevY: a.pos.y, facing: 'down', frame: 'idle', timer: 0, role: a.role, index, hitRows: new Map() })
   }
   follow(id: string) { this.followId = id }
   focusTile(x: number, y: number) { const { sx, sy } = iso(x, y); this.cameras.main.centerOn(sx, sy); this.followId = null }
