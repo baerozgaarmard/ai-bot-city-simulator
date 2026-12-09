@@ -18,7 +18,24 @@ export const LOCATIONS: Location[] = [
   // canonicalizes the target location by id and snaps a Working
   // agent onto the current entrance.
   { id: 'townhall', name: 'Town Hall', type: 'civic', entrance: { x: 16, y: 12 }, tiles: [{ x: 15, y: 10 }, { x: 16, y: 10 }, { x: 17, y: 10 }, { x: 15, y: 11 }, { x: 16, y: 11 }, { x: 17, y: 11 }], actions: ['Working'] },
-  { id: 'shop', name: 'Corner Shop', type: 'shop', entrance: { x: 3, y: 9 }, tiles: [{ x: 1, y: 9 }, { x: 2, y: 9 }, { x: 1, y: 10 }, { x: 2, y: 10 }], actions: ['Shopping'] },
+  // The entrance sits one spur tile east of the old (3,9), clear of
+  // the residential buildings' screen footprint. At (3,9) an agent
+  // rendered at depth 274 behind the houses and apartment centred
+  // on the residential footprint south-east of it (depths 313-353,
+  // sprites 144px wide at screen x 168-328): every opaque pixel of
+  // a lone shopper fell inside a house or apartment sprite, so
+  // shoppers and the shop's own staff vanished for every 25-minute
+  // trip and 90-minute shift (~53k stationary agent-minutes per
+  // 30k-minute run on two seeds, 100% of the sprite covered). The
+  // townhall and bus entrances were moved in front of their own
+  // buildings for the same reason; the shop's occluders are the
+  // neighbouring houses, so the entrance moves east along its spur
+  // road and the houses move west on their footprint (see
+  // PhaserScene), putting every slot's screen x clear of them.
+  // Old saves still load: restore() canonicalizes the target
+  // location by id and snaps a Shopping/Working agent onto the
+  // current entrance.
+  { id: 'shop', name: 'Corner Shop', type: 'shop', entrance: { x: 4, y: 9 }, tiles: [{ x: 1, y: 9 }, { x: 2, y: 9 }, { x: 1, y: 10 }, { x: 2, y: 10 }], actions: ['Shopping'] },
   { id: 'office', name: 'Office Building', type: 'office', entrance: { x: 14, y: 5 }, tiles: [{ x: 14, y: 2 }, { x: 15, y: 2 }, { x: 16, y: 2 }, { x: 14, y: 3 }, { x: 15, y: 3 }, { x: 16, y: 3 }, { x: 14, y: 4 }, { x: 15, y: 4 }, { x: 16, y: 4 }], actions: ['Working'] },
   { id: 'restaurant', name: 'Restaurant', type: 'restaurant', entrance: { x: 18, y: 5 }, tiles: [{ x: 18, y: 2 }, { x: 19, y: 2 }, { x: 18, y: 3 }, { x: 19, y: 3 }], actions: ['Eating'] },
   // The entrance sits south-east of the shelter tile, in front of the
@@ -98,7 +115,7 @@ export function sidewalkAt(x: number, y: number) {
 // parked cars, lamps, bins, planters, the park flowerbed, the two
 // decorative apartment blocks). walkableGrid used to block only
 // building tiles, so A* routed agents straight through these props:
-// the blue car at (18,6) sits directly south of the restaurant
+// the blue car at (17,6) sits directly south of the restaurant
 // entrance and the blossom tree at (12,12) on the straight route to
 // the townhall, and in a 30k-minute probe agents spent 1,937 sampled
 // agent-minutes on the car tile and 1,873 on the tree tile (samples
@@ -118,10 +135,10 @@ export function sidewalkAt(x: number, y: number) {
 export const SOLID_PROP_TILES: Array<[number, number]> = [
   [8, 8], [9, 8], [8, 9], [9, 9], [11, 8], // park trees + flowerbed (west of the entrance path, so no canopy renders in front of agents at the (10,8) entrance; the (10,9)/(11,9) benches stay walkable path tiles)
   [1, 6], [20, 8], [12, 12], [19, 12], [1, 5], [19, 10], // street trees
-  [2, 6], [18, 6], [11, 3], [11, 12], // parked cars / van
-  [0, 6], [21, 8], [9, 0], [11, 15], [5, 6], [15, 6], // lamps
-  [7, 6], [14, 6], [2, 8], [17, 12], // bins + planters
-  [1, 1], [20, 14], // decorative apartment blocks
+  [2, 6], [17, 6], [11, 3], [11, 12], // parked cars / van (the blue car one tile west of the restaurant entrance's screen column, so diners' legs clear it)
+  [0, 6], [21, 8], [9, 0], [11, 15], [5, 6], [16, 6], // lamps (the office lamp east of the entrance's screen column, not on it)
+  [7, 6], [13, 6], [2, 8], [18, 12], // bins + planters (the office bin west of its entrance and the townhall planter east of its entrance's slot columns, not south of them)
+  [1, 1], [21, 13], // decorative apartment blocks (the south-east block clear of the townhall entrance's screen x)
 ]
 export function walkableGrid(): boolean[][] {
   const g = Array.from({ length: GRID_H }, () => Array(GRID_W).fill(true))

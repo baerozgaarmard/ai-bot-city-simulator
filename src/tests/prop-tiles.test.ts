@@ -5,7 +5,7 @@ import { LOCATIONS, SOLID_PROP_TILES, walkableGrid } from '../simulation/map'
 
 // Regression: walkableGrid blocked only building tiles, so A* routed
 // agents through the solid props PhaserScene draws on open ground —
-// the parked car at (18,6) directly south of the restaurant entrance
+// the parked car at (17,6) directly south of the restaurant entrance
 // and the blossom tree at (12,12) on the straight route to the
 // townhall. In a 30k-minute probe agents spent 1,937 sampled
 // agent-minutes on the car tile and 1,873 on the tree tile, walking
@@ -55,7 +55,7 @@ describe('solid prop tiles', () => {
     const a0 = snap.agents[0]
     // Parked on the blue car south of the restaurant, as a save from
     // before the grid blocked prop tiles could hold mid-walk.
-    a0.pos = { x: 18, y: 6 }; a0.state = 'Idle'; a0.path = []; a0.dest = null; a0._target = undefined; a0.activityUntil = 0; a0.cooldownUntil = 0
+    a0.pos = { x: 17, y: 6 }; a0.state = 'Idle'; a0.path = []; a0.dest = null; a0._target = undefined; a0.activityUntil = 0; a0.cooldownUntil = 0
     const e2 = new SimEngine(99)
     e2.restore(snap)
     const a = e2.agents[0]

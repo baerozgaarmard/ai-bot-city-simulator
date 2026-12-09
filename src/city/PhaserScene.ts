@@ -110,11 +110,28 @@ export class PhaserScene extends Phaser.Scene {
       const { sx, sy } = iso(cx, cy)
       if (loc.id === 'residential') {
         // Generated house (one flipped for variety) + procedural apartment.
-        const h1 = iso(3.5, 11); this.shadow(h1.sx, h1.sy + 2, h1.sy + 0.1, 2.2); this.buildingImg('house', h1.sx, h1.sy + 8, h1.sy + 1, 135, 'building-house')
-        const h2 = iso(5, 12); this.shadow(h2.sx, h2.sy + 2, h2.sy + 0.1, 2.2)
+        // The three buildings stand on the footprint's west edge, not
+        // its centre: centred at (3.5,11)/(5,12)/(4,11.5) their
+        // 144px sprites spanned screen x 168-328 at depths 313-353,
+        // in front of the shop entrance north-west of them — a lone
+        // shopper at the old (3,9) entrance (depth 274, body at
+        // screen x 274-302) had every opaque pixel inside a house
+        // or apartment sprite, and shoppers vanished for whole
+        // trips and shifts. The townhall entrance was moved in
+        // front of its building for the same reason; here the
+        // occluders move instead, because the shop entrance cannot
+        // go in front of the houses without leaving the shop. West
+        // anchors keep the same back-to-front layering (house,
+        // apartment, flipped house) with sprite right edges at
+        // screen x 248-264, clear of every shop-entrance slot at
+        // the moved (4,9) entrance (body x 274-366). Sleepers at
+        // the residential entrance (6,12) render in front of all
+        // three either way (depth 370).
+        const h1 = iso(3, 12); this.shadow(h1.sx, h1.sy + 2, h1.sy + 0.1, 2.2); this.buildingImg('house', h1.sx, h1.sy + 8, h1.sy + 1, 135, 'building-house')
+        const h2 = iso(3.5, 12.5); this.shadow(h2.sx, h2.sy + 2, h2.sy + 0.1, 2.2)
         if (this.textures.exists('v3-building-house')) { const s = 135 / (this.textures.get('v3-building-house').source[0].width || 240); this.img('v3-building-house', h2.sx, h2.sy + 8, h2.sy + 1, -s, s) }
         else this.img('building-house', h2.sx, h2.sy + 8, h2.sy + 1)
-        const h3 = iso(4, 11.5); this.shadow(h3.sx, h3.sy + 2, h3.sy + 0.1, 2.2); this.img('building-apartment', h3.sx, h3.sy + 8, h3.sy + 1)
+        const h3 = iso(3, 12.5); this.shadow(h3.sx, h3.sy + 2, h3.sy + 0.1, 2.2); this.img('building-apartment', h3.sx, h3.sy + 8, h3.sy + 1)
       } else if (loc.id === 'park') {
         const f = iso(9.5, 8.5); this.img('prop-fountain', f.sx, f.sy + 4, f.sy + 0.5)
         // Trees stand west of the entrance path, never south-east of
@@ -163,20 +180,49 @@ export class PhaserScene extends Phaser.Scene {
     }
     // Decorative apartment blocks on map corners (shortest paths between
     // entrances never detour there, so agents do not walk through them).
-    for (const [ax, ay] of [[1, 1], [20, 14]] as const) { const p = iso(ax, ay); this.shadow(p.sx, p.sy + 2, p.sy + 0.1, 2.4); this.img('building-apartment', p.sx, p.sy + 8, p.sy + 1) }
+    // The south-east block stands at (21,13), not (20,14): at (20,14)
+    // its 144px sprite spanned screen x 600-744 at depth 625, in
+    // front of the townhall entrance (16,12) — a lone townhall
+    // worker (body at screen x 594-622) lost 52% of its sprite to
+    // the block, up to 71% at group slots, across ~30k Working
+    // agent-minutes per 30k-minute run. The townhall entrance was
+    // moved in front of the Town Hall itself, but the decorative
+    // block south-east of it was never checked. At (21,13) the
+    // sprite spans x 664-808, clear of every townhall slot (body
+    // x 562-654).
+    for (const [ax, ay] of [[1, 1], [21, 13]] as const) { const p = iso(ax, ay); this.shadow(p.sx, p.sy + 2, p.sy + 0.1, 2.4); this.img('building-apartment', p.sx, p.sy + 8, p.sy + 1) }
     // Street furniture, trees, and parked vehicles with directional orientation.
     // Lamps and parked cars sit on sidewalk tiles beside roads, never in
     // the carriageway itself (V3 put both on road tiles, blocking the
     // visual lane and letting agents appear to walk through parked cars).
     // Their tiles are blocked in walkableGrid (SOLID_PROP_TILES), so A*
     // routes around them instead of through them.
-    for (const [lx, ly] of [[0, 6], [21, 8], [9, 0], [11, 15], [5, 6], [15, 6]] as const) { const p = iso(lx, ly); this.img('prop-lamp', p.sx, p.sy, p.sy + 0.5) }
-    for (const [cx2, cy2, kind, flip] of [[2, 6, 'car-red', 1], [18, 6, 'car-blue', -1], [11, 3, 'van', 1], [11, 12, 'car-yellow', -1]] as const) { const p = iso(cx2, cy2); this.shadow(p.sx, p.sy + 4, p.sy + 0.1, 1.6); this.img(`vehicle-${kind}`, p.sx, p.sy + 6, p.sy + 0.5, flip) }
+    // The office lamp stands at (16,6), not (15,6): (15,6) shares
+    // the office entrance's screen column (both sx 768), so its
+    // post rendered in front of a lone office worker's legs (7%
+    // of the sprite, a 4px strip through both legs). The blue car
+    // parks at (17,6), not (18,6): directly south of the
+    // restaurant entrance it covered up to 14% of a diner's
+    // sprite at group slots (the legs behind the car body, ~16k
+    // Eating agent-minutes per 30k-minute run above 5% covered).
+    // One tile west, both clear the entrances' slot columns.
+    for (const [lx, ly] of [[0, 6], [21, 8], [9, 0], [11, 15], [5, 6], [16, 6]] as const) { const p = iso(lx, ly); this.img('prop-lamp', p.sx, p.sy, p.sy + 0.5) }
+    for (const [cx2, cy2, kind, flip] of [[2, 6, 'car-red', 1], [17, 6, 'car-blue', -1], [11, 3, 'van', 1], [11, 12, 'car-yellow', -1]] as const) { const p = iso(cx2, cy2); this.shadow(p.sx, p.sy + 4, p.sy + 0.1, 1.6); this.img(`vehicle-${kind}`, p.sx, p.sy + 6, p.sy + 0.5, flip) }
     for (const [tx, ty, kind] of [[1, 6, 'pine'], [20, 8, 'oak'], [12, 12, 'blossom'], [19, 12, 'willow'], [1, 5, 'maple'], [19, 10, 'birch']] as const) { const p = iso(tx, ty); this.shadow(p.sx, p.sy + 2, p.sy + 0.1); this.img(`tree-${kind}`, p.sx, p.sy, p.sy + 0.5) }
     // V5 street-level props on sidewalk/ground tiles (never roads or doorways):
     // bins beside the cafe and office roads, planters by the shop and townhall.
-    for (const [bx, by] of [[7, 6], [14, 6]] as const) { const p = iso(bx, by); this.img('prop-bin', p.sx, p.sy, p.sy + 0.5) }
-    for (const [px, py] of [[2, 8], [17, 12]] as const) { const p = iso(px, py); this.img('prop-planter', p.sx, p.sy, p.sy + 0.5) }
+    // The office bin stands at (13,6), not (14,6): directly south
+    // of the office entrance (14,5) it rendered in front of the
+    // western slots of the office shift, covering up to 22% of a
+    // worker's sprite (the legs behind the bin, ~24k Working
+    // agent-minutes per 30k-minute run above 5% covered). One
+    // tile west it clears every slot's screen x. The townhall
+    // planter stands at (18,12), not (17,12), for the same
+    // reason: south-east of the townhall entrance it covered up
+    // to 13% of a worker's sprite at group slots (the legs
+    // behind the planter box).
+    for (const [bx, by] of [[7, 6], [13, 6]] as const) { const p = iso(bx, by); this.img('prop-bin', p.sx, p.sy, p.sy + 0.5) }
+    for (const [px, py] of [[2, 8], [18, 12]] as const) { const p = iso(px, py); this.img('prop-planter', p.sx, p.sy, p.sy + 0.5) }
     for (const a of engine.agents) this.ensureAgent(a.id)
     this.pathG = this.add.graphics()
     // The wheel clamp's floor must match fitView's floor (0.4): the
