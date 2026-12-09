@@ -7,6 +7,10 @@ const drive = (e: SimEngine, minutes: number) => {
 }
 
 const mem = (over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: '', type: 'episodic', tick: 0, agentIds: [], locationId: null, summary: 'x', importance: 5, valence: 0, sourceEventId: 'ev-x', tags: [], ...over })
+// The forged memories point at 'ev-x', so the save must carry that
+// event: restore() drops memories whose source event does not
+// survive, and these tests need the rows alive to check their scores.
+const withSourceEvent = (snap: any) => { snap.events.unshift({ id: 'ev-x', tick: snap.tick, time: '08:00', category: 'SYSTEM', agentId: null, agentName: 'System', locationId: null, message: 'x' }); return snap }
 
 // restore() normalized history ids, ticks, owners and counts to the
 // live bounds, but trusted a memory's scoring fields as long as
@@ -30,6 +34,7 @@ describe('restore() bounds memory scoring fields', () => {
       mem({ id: 'mem-buried', ownerId: owner, tick: snap.tick, summary: 'buried recent', importance: -1000 }),
       mem({ id: 'mem-real', ownerId: owner, tick: snap.tick, summary: 'real recent', importance: 10 }),
     ]
+    withSourceEvent(snap)
     const e = new SimEngine(7)
     e.restore(snap)
     const byId = new Map(e.memories.map(m => [m.id, m]))
@@ -54,6 +59,7 @@ describe('restore() bounds memory scoring fields', () => {
       mem({ id: 'mem-big-valence', ownerId: owner, tick: snap.tick, valence: 999 }),
       mem({ id: 'mem-real', ownerId: owner, tick: snap.tick, valence: 1 }),
     ]
+    withSourceEvent(snap)
     const e = new SimEngine(7)
     e.restore(snap)
     const byId = new Map(e.memories.map(m => [m.id, m]))

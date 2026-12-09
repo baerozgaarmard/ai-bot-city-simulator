@@ -28,7 +28,7 @@ describe('restore() normalizes history to the live bounds', () => {
     snap.memories = [
       mem({ id: 'mem-future', ownerId: owner, tick: 999999, summary: 'future mine', importance: 1 }),
       mem({ id: 'mem-orphan', ownerId: 'agent-ghost', tick: snap.tick, summary: 'orphan' }),
-      mem({ id: 'mem-real', ownerId: owner, tick: snap.tick, summary: 'real recent', importance: 10 }),
+      mem({ id: 'mem-real', ownerId: owner, tick: snap.tick, summary: 'real recent', importance: 10, sourceEventId: 'ev-real' }),
       ...Array.from({ length: 3000 }, () => mem({ id: 'mem-dup', ownerId: owner, tick: snap.tick, summary: 'dup', sourceEventId: 'ev-dup' })),
     ]
     snap.events = [

@@ -1496,9 +1496,25 @@ export class SimEngine {
     // agent's most relevant memory. A real save is never touched:
     // its scores already sit inside those bounds.
     const dedupeById = (rows: any[]) => { const seen = new Set<string>(); return rows.filter(r => !seen.has(r.id) && (seen.add(r.id), true)) }
-    this.memories = dedupeById((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick)).slice(0, 1000).map((m: any) => { m.importance = Math.max(0, Math.min(10, m.importance)); m.valence = Math.max(-1, Math.min(1, m.valence)); return m })
+    // A memory's sourceEventId must name an event that survives the
+    // filters above. Live operation maintains that link everywhere —
+    // tryPair links each memory to the event log() just created, and
+    // log(), clearEvents() and snapshot() all spare referenced events
+    // so a memory outlives its source only by being pruned itself —
+    // but the shape checks never looked at the link: a hand-edited
+    // save (or one written before snapshot() kept referenced events)
+    // loaded memories pointing at events that do not exist, and an
+    // event dropped above for a forged category orphaned its
+    // memories the same way. The dangling rows then persisted
+    // forever, counted in the Memories metric as history whose
+    // source event nobody can inspect. Drop them with the other
+    // rows live operation cannot produce. A real save is never
+    // touched: snapshot() writes every referenced event, well-formed.
+    const survivingEvents = dedupeById(Array.isArray(s.events) ? s.events.filter(okEvent) : [])
+    const survivingEventIds = new Set(survivingEvents.map((ev: any) => ev.id))
+    this.memories = dedupeById((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick && survivingEventIds.has(m.sourceEventId))).slice(0, 1000).map((m: any) => { m.importance = Math.max(0, Math.min(10, m.importance)); m.valence = Math.max(-1, Math.min(1, m.valence)); return m })
     const referencedEvents = new Set(this.memories.map(m => m.sourceEventId))
-    this.events = dedupeById(Array.isArray(s.events) ? s.events.filter(okEvent) : []).filter((ev: any, i: number) => i < 500 || referencedEvents.has(ev.id))
+    this.events = survivingEvents.filter((ev: any, i: number) => i < 500 || referencedEvents.has(ev.id))
     this.tick = s.tick; this.simMinutes = s.simMinutes; this.completed = s.completed; this.interactions = s.interactions
     // A save can hold an agent position that is no longer walkable: a
     // hand-edited save, or a save from before a map change moved a
