@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Pause, Play, Plus, Users, MapPin, Brain, ListOrdered, Settings as SettingsIcon, Building2, Save, FolderOpen, RotateCcw } from 'lucide-react'
 import CityView from './components/CityView'
 import AgentAvatar from './components/AgentAvatar'
-import { engine, AGENT_STATES } from './simulation/engine'
+import { engine, AGENT_STATES, EVENT_CATEGORIES } from './simulation/engine'
 import { LOCATIONS } from './simulation/map'
 import { useUI, selectedAgent } from './stores/store'
 import { saveWorld, loadWorld } from './persistence/db'
@@ -120,7 +120,8 @@ export default function App() {
               <div className="flex gap-2 px-3 py-1 items-center border-b border-gray-800">
                 <span className="font-semibold text-sm">Event Console</span>
                 <input className="bg-gray-900 border border-gray-700 rounded px-2 py-0.5 text-sm flex-1" placeholder="Search events…" value={ui.consoleSearch} onChange={e => ui.set({ consoleSearch: e.target.value })} />
-                <select className="bg-gray-900 border border-gray-700 rounded text-sm" value={ui.consoleCategory} onChange={e => ui.set({ consoleCategory: e.target.value })}><option>All</option><option>MOVEMENT</option><option>SOCIAL</option><option>GOAL</option><option>MEMORY</option><option>STATE</option><option>SYSTEM</option></select>
+                {/* Category options are the engine's emitted categories (EVENT_CATEGORIES), not a hardcoded list: the old list offered MEMORY and STATE, which no log() call ever produces, so either pick emptied the console permanently. */}
+                <select className="bg-gray-900 border border-gray-700 rounded text-sm" value={ui.consoleCategory} onChange={e => ui.set({ consoleCategory: e.target.value })}><option>All</option>{EVENT_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
                 <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => { engine.clearEvents(); ui.sync() }}>Clear</button>
                 <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => ui.set({ consoleCollapsed: true })}>Collapse</button>
               </div>

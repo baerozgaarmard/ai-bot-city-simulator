@@ -56,6 +56,17 @@ const COLORS = ['#e11d48', '#f59e0b', '#22c55e', '#3b82f6', '#a855f7', '#ec4899'
 // so a derived option list loses the selected state mid-filter.
 export const AGENT_STATES: readonly AgentState[] = ['Idle', 'Walking', 'Commuting', 'Working', 'Eating', 'Resting', 'Socializing', 'Shopping', 'Sleeping', 'Conversing']
 
+// Every category log() can ever emit: MOVEMENT on arrival, SOCIAL on
+// a conversation, GOAL on a completion, SYSTEM when an agent joins.
+// The event console's category filter used to hardcode two more —
+// MEMORY and STATE, leftovers in the SimEvent union that no log()
+// call ever produced — so picking either emptied the console
+// permanently: a filter option that can never match anything, in a
+// city with hundreds of events. Exported for the console's filter
+// the way AGENT_STATES is exported for the registry's, so the
+// options are exactly the categories live operation produces.
+export const EVENT_CATEGORIES: readonly SimEvent['category'][] = ['MOVEMENT', 'SOCIAL', 'GOAL', 'SYSTEM']
+
 // The goal each activity target state belongs to, read off pickGoal's
 // candidate list (Work -> Working, Eat -> Eating, ...). Live operation
 // sets goal and _target together in setGoal, so a saved target always
@@ -1440,9 +1451,12 @@ export class SimEngine {
     // reads e.message.toLowerCase(), so a malformed event would throw
     // in render too. Drop malformed rows instead of rejecting the
     // world: a memory or event is history, not live state, and losing
-    // one bad row beats losing the whole save.
+    // one bad row beats losing the whole save. An event's category
+    // must be one log() emits (EVENT_CATEGORIES): a forged category
+    // loaded as a row the console filter could never select and the
+    // Event Log showed under a category the city never produces.
     const okMemory = (m: any) => m && typeof m === 'object' && typeof m.id === 'string' && typeof m.type === 'string' && typeof m.summary === 'string' && typeof m.ownerId === 'string' && typeof m.sourceEventId === 'string' && Number.isFinite(m.tick) && Number.isFinite(m.importance) && Number.isFinite(m.valence) && Array.isArray(m.agentIds)
-    const okEvent = (e: any) => e && typeof e === 'object' && typeof e.id === 'string' && typeof e.time === 'string' && typeof e.category === 'string' && typeof e.agentName === 'string' && typeof e.message === 'string'
+    const okEvent = (e: any) => e && typeof e === 'object' && typeof e.id === 'string' && typeof e.time === 'string' && EVENT_CATEGORIES.includes(e.category) && typeof e.agentName === 'string' && typeof e.message === 'string'
     // Shape is not the whole live invariant for history either. Live
     // ids are unique (nid), memories are capped at 1000 with an owner
     // in the agent list and a tick no later than the engine's own,

@@ -10,6 +10,6 @@ export interface Agent {
   relationships: Record<string, number>; recentActions: string[]
 }
 export interface Memory { id: string; ownerId: string; type: 'episodic'|'semantic'|'relationship'|'short-term'; tick: number; agentIds: string[]; locationId: string | null; summary: string; importance: number; valence: number; sourceEventId: string; tags: string[] }
-export interface SimEvent { id: string; tick: number; time: string; category: 'MOVEMENT'|'SOCIAL'|'GOAL'|'MEMORY'|'STATE'|'SYSTEM'; agentId: string | null; agentName: string; locationId: string | null; message: string }
+export interface SimEvent { id: string; tick: number; time: string; category: 'MOVEMENT'|'SOCIAL'|'GOAL'|'SYSTEM'; agentId: string | null; agentName: string; locationId: string | null; message: string }
 export interface Location { id: string; name: string; type: string; entrance: Pos; tiles: Pos[]; actions: string[] }
 export interface Metrics { total: number; active: number; idle: number; interactions: number; avgEnergy: number; avgMood: number; completed: number; events: number; memories: number; tickRate: number }

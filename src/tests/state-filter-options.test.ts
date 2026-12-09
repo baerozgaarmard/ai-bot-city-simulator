@@ -21,7 +21,7 @@ describe('state filter options', () => {
     // blank-select failure for loads; live churn recreated it.
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
-    expect(src).toMatch(/import \{ engine, AGENT_STATES \} from '\.\/simulation\/engine'/)
+    expect(src).toMatch(/import \{ engine, AGENT_STATES(, EVENT_CATEGORIES)? \} from '\.\/simulation\/engine'/)
     const select = src.slice(src.indexOf('value={ui.stateFilter}'), src.indexOf('</select>', src.indexOf('value={ui.stateFilter}')))
     expect(select).toContain('AGENT_STATES.map')
     expect(select).not.toContain('agents.map(a => a.state)')
