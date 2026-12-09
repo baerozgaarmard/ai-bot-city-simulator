@@ -895,7 +895,15 @@ export class SimEngine {
   addAgent(input: { name: string; role: string; personality: Agent['personality']; locationId: string; energy: number; mood: number }) {
     const loc = this.locById(input.locationId)
     const role = canonicalRole(input.role)
-    const a: Agent = { id: nid('agent'), name: input.name, role, color: pick(this.rng, COLORS), personality: input.personality, pos: { ...loc.entrance }, dest: null, path: [], state: 'Idle', activity: 'Arriving', goal: 'Settle in', intention: 'Settle in', thought: 'New in Smallville.', energy: input.energy, hunger: 20, mood: input.mood, sociability: input.personality.sociability, confidence: 60, home: 'residential', workplace: WORKPLACE_BY_ROLE[role] ?? 'office', paused: false, activityUntil: 0, cooldownUntil: 0, relationships: {}, recentActions: [] }
+    // The neutral Idle display is goal 'Settle in' with intention
+    // 'Find a routine' — the pairing seedAgents, complete(),
+    // resetAgent() and restore()'s display repair all write for a
+    // targetless Idle agent. addAgent used to set intention to
+    // 'Settle in', duplicating the goal, so the inspector showed
+    // "Goal: Settle in · Intention: Settle in" for every newly added
+    // agent until its first decision tick — indefinitely when the
+    // user adds an agent while the sim is paused and inspects it.
+    const a: Agent = { id: nid('agent'), name: input.name, role, color: pick(this.rng, COLORS), personality: input.personality, pos: { ...loc.entrance }, dest: null, path: [], state: 'Idle', activity: 'Arriving', goal: 'Settle in', intention: 'Find a routine', thought: 'New in Smallville.', energy: input.energy, hunger: 20, mood: input.mood, sociability: input.personality.sociability, confidence: 60, home: 'residential', workplace: WORKPLACE_BY_ROLE[role] ?? 'office', paused: false, activityUntil: 0, cooldownUntil: 0, relationships: {}, recentActions: [] }
     this.lastSocial.set(a.id, this.simMinutes)
     this.lastShop.set(a.id, this.simMinutes)
     this.lastCommute.set(a.id, this.simMinutes)
@@ -1793,8 +1801,15 @@ export class SimEngine {
       }
       a.goal = 'Settle in'; a.intention = 'Find a routine'
       if (a.state === 'Idle') {
-        if (a.activity !== 'Finished conversation' && a.activity !== 'Reset') a.activity = 'Deciding what to do next'
-        a.thought = a.activity === 'Finished conversation' ? 'Finished conversation.' : a.activity === 'Reset' ? 'Starting over in Smallville.' : 'Deciding what to do next.'
+        // 'Arriving' is addAgent's new-agent display, preserved like
+        // resetAgent's 'Reset': the repair used to rewrite it to
+        // 'Deciding what to do next', so saving and loading before a
+        // new agent's first decision tick (or while the sim is
+        // paused, when that tick never comes) silently replaced its
+        // activity and thought — a genuine save was not restored
+        // untouched, the invariant every repair above maintains.
+        if (a.activity !== 'Finished conversation' && a.activity !== 'Reset' && a.activity !== 'Arriving') a.activity = 'Deciding what to do next'
+        a.thought = a.activity === 'Finished conversation' ? 'Finished conversation.' : a.activity === 'Reset' ? 'Starting over in Smallville.' : a.activity === 'Arriving' ? 'New in Smallville.' : 'Deciding what to do next.'
       } else if (a.state === 'Walking') {
         // A Walking agent holding no target is restore-only: live
         // operation sets target and Walking together (setGoal), so
