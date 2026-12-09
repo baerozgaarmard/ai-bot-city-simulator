@@ -21,7 +21,7 @@ describe('solid prop tiles', () => {
     for (const loc of LOCATIONS) expect(g[loc.entrance.y][loc.entrance.x], `${loc.id} entrance blocked`).toBe(true)
     // Low/ground decoration stays walkable: park benches (the park
     // path runs over (10,9)) and the manhole decals.
-    for (const [x, y] of [[9, 8], [10, 9], [12, 7], [10, 11], [14, 5]] as const) expect(g[y][x], `low prop tile ${x},${y} blocked`).toBe(true)
+    for (const [x, y] of [[10, 9], [11, 9], [12, 7], [10, 11], [14, 5]] as const) expect(g[y][x], `low prop tile ${x},${y} blocked`).toBe(true)
   })
 
   it('A* between every pair of entrances exists and avoids solid props', () => {

@@ -116,7 +116,7 @@ export function sidewalkAt(x: number, y: number) {
 // snaps a position on a newly blocked tile to the nearest walkable
 // tile and re-routes a saved path that crosses one.
 export const SOLID_PROP_TILES: Array<[number, number]> = [
-  [8, 8], [11, 8], [8, 9], [11, 9], [9, 9], // park trees + flowerbed
+  [8, 8], [9, 8], [8, 9], [9, 9], [11, 8], // park trees + flowerbed (west of the entrance path, so no canopy renders in front of agents at the (10,8) entrance; the (10,9)/(11,9) benches stay walkable path tiles)
   [1, 6], [20, 8], [12, 12], [19, 12], [1, 5], [19, 10], // street trees
   [2, 6], [18, 6], [11, 3], [11, 12], // parked cars / van
   [0, 6], [21, 8], [9, 0], [11, 15], [5, 6], [15, 6], // lamps

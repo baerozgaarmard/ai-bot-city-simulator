@@ -117,14 +117,27 @@ export class PhaserScene extends Phaser.Scene {
         const h3 = iso(4, 11.5); this.shadow(h3.sx, h3.sy + 2, h3.sy + 0.1, 2.2); this.img('building-apartment', h3.sx, h3.sy + 8, h3.sy + 1)
       } else if (loc.id === 'park') {
         const f = iso(9.5, 8.5); this.img('prop-fountain', f.sx, f.sy + 4, f.sy + 0.5)
-        for (const [tx, ty, kind] of [[8, 8, 'oak'], [11, 8, 'pine'], [8, 9, 'blossom'], [11, 9, 'maple']] as const) { const p = iso(tx, ty); this.shadow(p.sx, p.sy + 2, p.sy + 0.1); this.img(`tree-${kind}`, p.sx, p.sy, p.sy + 0.5) }
-        for (const [bx, by] of [[9, 8], [10, 9]] as const) { const p = iso(bx, by); this.img('prop-bench', p.sx, p.sy + 6, p.sy + 0.5) }
+        // Trees stand west of the entrance path, never south-east of
+        // the entrance (10,8): the maple used to sit at (11,9) and the
+        // pine at (11,8), so iso depth put both in front of every
+        // agent standing at the entrance — the maple's canopy band
+        // covered 23% of a lone agent's sprite (its legs, behind the
+        // foliage and trunk) and up to 35% at southern slots, the pine
+        // up to 22% at eastern ones, across ~44k Working/Socializing/
+        // Conversing agent-minutes per 30k-minute run. The townhall
+        // and bus entrances were moved in front of their buildings
+        // for the same reason; the park's tall props move instead,
+        // because the entrance anchors the x=10 path. Low props
+        // (benches, the flowerbed) take the east tiles: they sit
+        // below an entrance agent's feet or behind its depth.
+        for (const [tx, ty, kind] of [[8, 8, 'oak'], [9, 8, 'maple'], [8, 9, 'blossom'], [9, 9, 'pine']] as const) { const p = iso(tx, ty); this.shadow(p.sx, p.sy + 2, p.sy + 0.1); this.img(`tree-${kind}`, p.sx, p.sy, p.sy + 0.5) }
+        for (const [bx, by] of [[10, 9], [11, 9]] as const) { const p = iso(bx, by); this.img('prop-bench', p.sx, p.sy + 6, p.sy + 0.5) }
         // No flowerbed on the entrance tile (10,8): every park outing
         // stands there, so the bed sat under every socializing and
         // conversing agent (43,900 sampled agent-minutes in a
-        // 30k-minute probe). The (9,9) bed and the fractional beds
+        // 30k-minute probe). The (11,8) bed and the fractional beds
         // flanking the fountain carry the planting instead.
-        for (const [fx, fy] of [[9, 9]] as const) { const p = iso(fx, fy); this.img('prop-flowerbed', p.sx, p.sy + 4, p.sy + 0.5) }
+        for (const [fx, fy] of [[11, 8]] as const) { const p = iso(fx, fy); this.img('prop-flowerbed', p.sx, p.sy + 4, p.sy + 0.5) }
         // Gathering spaces flanking the fountain, off-grid decoration only.
         for (const [fx, fy] of [[8.5, 8.5], [10.5, 8.5]] as const) { const p = iso(fx, fy); this.img('prop-flowerbed', p.sx, p.sy + 4, p.sy + 0.5) }
         const w = iso(8.5, 9.5); this.shadow(w.sx, w.sy + 2, w.sy + 0.1); this.img('tree-willow', w.sx, w.sy, w.sy + 0.5)
