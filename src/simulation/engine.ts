@@ -929,7 +929,26 @@ export class SimEngine {
         // Same stale-destination rule as a natural release: the partner
         // goes Idle, so its dest is cleared too — otherwise the
         // inspector keeps showing it a destination while it stands still.
-        if (other.state === 'Conversing') { other.state = 'Idle'; other.activity = 'Finished conversation'; other.cooldownUntil = this.simMinutes + 5; other.dest = null; other.thought = 'Finished conversation.' }
+        // Same expired-window rule as a natural release too: a
+        // conversation can outlive the partner's 40-minute Socializing
+        // window, and releaseConversation banks that outing on the
+        // spot — but the reset path only idled the partner, leaving
+        // the expired target to complete after the 5-minute cooldown.
+        // Live, the completion still landed 5 minutes late; a save
+        // taken inside that cooldown lost it outright, because
+        // restore() rightly treats an Idle agent holding an expired
+        // Socializing target as a forged phantom (a natural release
+        // never leaves that shape) and drops it — the partner's
+        // Socialize completion, GOAL event and loneliness-clock reset
+        // vanished across a save/load that preserved everything else
+        // (live control banked "Socialize at Neural Cafe", the
+        // round-tripped partner never did). Bank it here, the way
+        // the natural release does, then apply the break above it.
+        if (other.state === 'Conversing') {
+          const t: any = (other as any)._target
+          if (t?.state === 'Socializing' && other.activityUntil > 0 && other.activityUntil <= this.simMinutes) this.complete(other)
+          other.state = 'Idle'; other.activity = 'Finished conversation'; other.cooldownUntil = this.simMinutes + 5; other.dest = null; other.thought = 'Finished conversation.'
+        }
       }
     }
     // A reset restarts ALL of the agent's current state, not just the
