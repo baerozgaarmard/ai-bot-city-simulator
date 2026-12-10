@@ -1247,7 +1247,26 @@ export class SimEngine {
       // way the history filters drop malformed rows; a real save only
       // ever holds strings (complete() unshifts `${goal} at ${loc}`),
       // capped at 5, so it is never touched.
-      a.recentActions = a.recentActions.filter((x: unknown) => typeof x === 'string').slice(0, 5)
+      // The string entries were still trusted verbatim, though:
+      // complete() is the only writer, and it writes a fixed
+      // template — the goal it just completed at the location whose
+      // entrance the agent stands on, so the goal happens at that
+      // location for that agent (Working at its own workplace, Eat
+      // at the restaurant/cafe, and so on — the same agreement
+      // LOCATIONS_FOR_TARGET_STATE enforces on targets; a 45k-minute
+      // probe over three seeds, chaos operations included, saw only
+      // the 15 such entries and never complete()'s 'at town'
+      // fallback, because a completing agent always stands on an
+      // entrance). A hand-edited save therefore loaded forged
+      // history the inspector's Recent Actions displayed as the
+      // agent's own past — "Work at Central Park" and "Deleted the
+      // city" on an office worker, "Eat at Office Building" —
+      // crowding genuine entries out through the 5-cap and
+      // persisting across every later save. Keep only entries
+      // complete() could have written for this agent (its workplace
+      // is already normalized above); a real save is never touched.
+      const validActions = new Set(Object.entries(GOAL_FOR_TARGET_STATE).flatMap(([state, goal]) => (state === 'Working' ? [a.workplace] : LOCATIONS_FOR_TARGET_STATE[state]).map(id => `${goal} at ${LOCATIONS.find(l => l.id === id)!.name}`)))
+      a.recentActions = a.recentActions.filter((x: unknown) => typeof x === 'string' && validActions.has(x)).slice(0, 5)
       // Finite is not the same as in range: the check above passes
       // energy 500 or sociability 500, and those values then poison
       // the restored world — the inspector showed "Energy: 350%"
