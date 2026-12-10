@@ -1107,6 +1107,7 @@ export class SimEngine {
     s.tick = s.simMinutes - 480
     if (typeof s.seed === 'number' && (!Number.isFinite(s.seed) || s.seed < 0)) throw new Error('Saved world has malformed counters')
     const seenIds = new Set<string>()
+    const seenNames = new Set<string>()
     for (const a of s.agents) {
       // Identity strings must be usable, not just strings. Live ids
       // are generated (`agent-<i>-<name>` seeds, nid() for added
@@ -1167,6 +1168,23 @@ export class SimEngine {
       // save is never touched: its names and roles are already in
       // this form.
       a.name = a.name.trim()
+      // Names are unique in live operation too: the seed table's 24
+      // names are distinct and the Add Agent form rejects a name an
+      // existing agent already has (compared trimmed and
+      // case-insensitively) — but restore() never checked, so a
+      // hand-edited save loaded two (or three, via 'Sam' / ' sam '
+      // spellings the trim above collapses) agents answering to one
+      // name. The name is the identity the user reads everywhere:
+      // three identical registry rows and city labels, event and
+      // memory attribution that cannot say which Sam acted, and —
+      // when two of them talked — "Sam and Sam talked at Central
+      // Park" in the event log with "Relationship with Sam
+      // improved" recorded on Sam himself. Reject a duplicate name
+      // like a duplicate id, before anything is mutated. A real
+      // save is never touched: its names are already unique.
+      const nameKey = a.name.toLowerCase()
+      if (seenNames.has(nameKey)) throw new Error('Saved world has a duplicate agent name')
+      seenNames.add(nameKey)
       a.role = canonicalRole(a.role)
       // The workplace gets the same agreement check the target's
       // location gets below, against the role instead of the saved
