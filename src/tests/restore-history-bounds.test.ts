@@ -36,15 +36,19 @@ describe('restore() normalizes history to the live bounds', () => {
     const snap: any = src.snapshot()
     const owner = snap.agents[0].id
     pairUp(snap)
+    // ev-real sits a tick earlier than the ev-dup flood: restore()
+    // also dedupes content-identical rows, and this test exercises
+    // the id/count bounds, so the real row must be content-distinct
+    // from the duplicates to survive as its own history.
     snap.memories = [
       mem(snap, { id: 'mem-future', ownerId: owner, tick: 999999, importance: 1 }),
       mem(snap, { id: 'mem-orphan', ownerId: 'agent-ghost', tick: snap.tick }),
-      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, importance: 10, sourceEventId: 'ev-real' }),
+      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick - 1, importance: 10, sourceEventId: 'ev-real' }),
       ...Array.from({ length: 3000 }, () => mem(snap, { id: 'mem-dup', ownerId: owner, tick: snap.tick, sourceEventId: 'ev-dup' })),
     ]
     snap.events = [
       ...Array.from({ length: 5000 }, () => ev(snap, { id: 'ev-dup', tick: snap.tick })),
-      ev(snap, { id: 'ev-real', tick: snap.tick }),
+      ev(snap, { id: 'ev-real', tick: snap.tick - 1 }),
     ]
     const e = new SimEngine(7)
     expect(() => e.restore(snap)).not.toThrow()
@@ -73,8 +77,12 @@ describe('restore() normalizes history to the live bounds', () => {
     const owner = snap.agents[0].id
     pairUp(snap)
     snap.memories = [mem(snap, { id: 'mem-old', ownerId: owner, tick: 0, sourceEventId: 'ev-old' })]
+    // The 600 filler events are content-distinct (24 agents x 25
+    // ticks, each naming its pair the way tryPair writes it):
+    // restore() dedupes content-identical rows, and this test
+    // needs 600 distinct rows to exercise the 500-event bound.
     snap.events = [
-      ...Array.from({ length: 600 }, (_, i) => ev(snap, { id: `ev-${i}`, tick: snap.tick })),
+      ...Array.from({ length: 600 }, (_, i) => { const a = snap.agents[i % 24], b = snap.agents[(i % 24 + 1) % 24]; return ev(snap, { id: `ev-${i}`, tick: Math.floor(i / 24) + 1, agentId: a.id, agentName: a.name, message: `${a.name} and ${b.name} talked at Central Park about their day.` }) }),
       ev(snap, { id: 'ev-old', tick: 0, time: timeForTick(0) }),
     ]
     const e = new SimEngine(7)

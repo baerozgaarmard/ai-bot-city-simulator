@@ -41,13 +41,16 @@ describe('restore() bounds memory scoring fields', () => {
     const snap: any = src.snapshot()
     const owner = snap.agents[0].id
     pairUp(snap)
+    // Each memory's source event sits at its own tick: restore()
+    // dedupes content-identical rows, and this test needs all
+    // three rows alive to check their scores.
     snap.memories = [
       mem(snap, { id: 'mem-hijack', ownerId: owner, tick: 0, importance: 1_000_000, sourceEventId: 'ev-hijack' }),
-      mem(snap, { id: 'mem-buried', ownerId: owner, tick: snap.tick, importance: -1000, sourceEventId: 'ev-buried' }),
+      mem(snap, { id: 'mem-buried', ownerId: owner, tick: snap.tick - 1, importance: -1000, sourceEventId: 'ev-buried' }),
       mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, importance: 10, sourceEventId: 'ev-real' }),
     ]
     withSourceEvent(snap, 'ev-hijack', 0)
-    withSourceEvent(snap, 'ev-buried', snap.tick)
+    withSourceEvent(snap, 'ev-buried', snap.tick - 1)
     withSourceEvent(snap, 'ev-real', snap.tick)
     const e = new SimEngine(7)
     e.restore(snap)
@@ -69,13 +72,17 @@ describe('restore() bounds memory scoring fields', () => {
     const snap: any = src.snapshot()
     const owner = snap.agents[0].id
     pairUp(snap)
+    // mem-real gets its own source event a tick earlier: restore()
+    // dedupes memories sharing (owner, type, source event), and
+    // this test needs both surviving rows alive to check valence.
     snap.memories = [
       mem(snap, { id: 'mem-str-valence', ownerId: owner, tick: snap.tick, valence: 'x' }),
       mem(snap, { id: 'mem-no-valence', ownerId: owner, tick: snap.tick, valence: undefined }),
       mem(snap, { id: 'mem-big-valence', ownerId: owner, tick: snap.tick, valence: 999 }),
-      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, valence: 1 }),
+      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick - 1, valence: 1, sourceEventId: 'ev-real' }),
     ]
     withSourceEvent(snap, 'ev-x', snap.tick)
+    withSourceEvent(snap, 'ev-real', snap.tick - 1)
     const e = new SimEngine(7)
     e.restore(snap)
     const byId = new Map(e.memories.map(m => [m.id, m]))

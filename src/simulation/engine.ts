@@ -1598,6 +1598,30 @@ export class SimEngine {
     // agent's most relevant memory. A real save is never touched:
     // its scores already sit inside those bounds.
     const dedupeById = (rows: any[]) => { const seen = new Set<string>(); return rows.filter(r => !seen.has(r.id) && (seen.add(r.id), true)) }
+    // Ids are not the only uniqueness live operation keeps. log() is
+    // called once per happening — an agent arrives, completes a goal
+    // or starts one conversation at most once per decision tick, and
+    // tryPair writes each owner exactly one episodic and one
+    // relationship memory per SOCIAL event — so no two live events
+    // share category, agent, location, tick and message, and no two
+    // live memories share owner, type and source event (a 20k-minute
+    // probe on three seeds held both). dedupeById only collapsed
+    // rows sharing an id, so a hand-edited save that re-issued the
+    // same rows under fresh ids loaded them as duplicated history:
+    // the Event Log and console showed the same conversation three
+    // times, the inspector's Recent Memories listed one memory
+    // three times, relevantMemories returned the copies in place of
+    // real memories, and the Events/Memories metrics counted
+    // history that happened once. Dedupe by content too; a real
+    // save is never touched. For events the surviving copy must be
+    // the one memories link to: memories name their source event by
+    // id, so keeping a re-issued copy instead of the referenced
+    // original would orphan every genuine memory of that
+    // conversation and the coherence filter would drop them — the
+    // same link log()'s retention rule spares referenced events
+    // for. Prefer a referenced copy, else keep the first.
+    const dedupeByContent = (rows: any[], key: (r: any) => string, prefer?: (r: any) => boolean) => { const kept = new Map<string, any>(); const out: any[] = []; for (const r of rows) { const k = key(r); const prev = kept.get(k); if (!prev) { kept.set(k, r); out.push(r) } else if (prefer && prefer(r) && !prefer(prev)) { out[out.indexOf(prev)] = r; kept.set(k, r) } } return out }
+    const referencedEventIds = new Set((Array.isArray(s.memories) ? s.memories : []).map((m: any) => m?.sourceEventId))
     // A memory's sourceEventId must name an event that survives the
     // filters above. Live operation maintains that link everywhere —
     // tryPair links each memory to the event log() just created, and
@@ -1612,7 +1636,7 @@ export class SimEngine {
     // source event nobody can inspect. Drop them with the other
     // rows live operation cannot produce. A real save is never
     // touched: snapshot() writes every referenced event, well-formed.
-    const survivingEvents = dedupeById(Array.isArray(s.events) ? s.events.filter(okEvent) : []).map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; return ev })
+    const survivingEvents = dedupeByContent(dedupeById(Array.isArray(s.events) ? s.events.filter(okEvent) : []), (ev: any) => `${ev.category}|${ev.agentId}|${ev.locationId}|${ev.tick}|${ev.message}`, (ev: any) => referencedEventIds.has(ev.id)).map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; return ev })
     // Existence of the source event is not the whole link either.
     // tryPair is the only memory writer, and it writes each memory
     // in the same call that logs its SOCIAL event: the memory's
@@ -1659,7 +1683,7 @@ export class SimEngine {
       const owner = this.agents.find(a => a.id === m.ownerId)
       return !!owner && owner.relationships[other] !== undefined
     }
-    this.memories = dedupeById((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick && coherentMemory(m))).slice(0, 1000).map((m: any) => { m.importance = Math.max(0, Math.min(10, m.importance)); m.valence = Math.max(-1, Math.min(1, m.valence)); m.tags = m.type === 'relationship' ? ['relationship'] : ['social', m.locationId]; const locName = LOCATIONS.find(l => l.id === m.locationId)!.name; if (m.type === 'relationship') m.summary = `Relationship with ${nameById.get(m.agentIds[0])} improved after talking at ${locName}.`; else { const firstId = eventById.get(m.sourceEventId).agentId; m.summary = `${nameById.get(firstId)} and ${nameById.get(firstId === m.ownerId ? m.agentIds[0] : m.ownerId)} talked at ${locName} about their day.` } return m })
+    this.memories = dedupeByContent(dedupeById((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick && coherentMemory(m))), (m: any) => `${m.ownerId}|${m.type}|${m.sourceEventId}`).slice(0, 1000).map((m: any) => { m.importance = Math.max(0, Math.min(10, m.importance)); m.valence = Math.max(-1, Math.min(1, m.valence)); m.tags = m.type === 'relationship' ? ['relationship'] : ['social', m.locationId]; const locName = LOCATIONS.find(l => l.id === m.locationId)!.name; if (m.type === 'relationship') m.summary = `Relationship with ${nameById.get(m.agentIds[0])} improved after talking at ${locName}.`; else { const firstId = eventById.get(m.sourceEventId).agentId; m.summary = `${nameById.get(firstId)} and ${nameById.get(firstId === m.ownerId ? m.agentIds[0] : m.ownerId)} talked at ${locName} about their day.` } return m })
     const referencedEvents = new Set(this.memories.map(m => m.sourceEventId))
     this.events = survivingEvents.filter((ev: any, i: number) => i < 500 || referencedEvents.has(ev.id))
     this.tick = s.tick; this.simMinutes = s.simMinutes; this.completed = s.completed; this.interactions = s.interactions
