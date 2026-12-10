@@ -1494,10 +1494,9 @@ export class SimEngine {
     // Event Log showed under a category the city never produces.
     const okMemory = (m: any) => m && typeof m === 'object' && typeof m.id === 'string' && m.id.trim() !== '' && MEMORY_TYPES.includes(m.type) && typeof m.summary === 'string' && typeof m.ownerId === 'string' && typeof m.sourceEventId === 'string' && Number.isFinite(m.tick) && Number.isFinite(m.importance) && Number.isFinite(m.valence) && Array.isArray(m.agentIds)
     // An event row must be one log() could have written: a whole tick
-    // on this timeline, an agent the world holds (or the null agent
-    // log() names 'System'), and a location that exists — MOVEMENT
-    // and SOCIAL events always carry one (arrive() and tryPair() log
-    // at a location), and a SOCIAL event only ever happens where
+    // on this timeline, an agent the world holds, and a location
+    // that exists (every log() call passes both; see the message
+    // templates below), and a SOCIAL event only ever happens where
     // Socialize does, the park or the cafe. The old shape check
     // looked at none of this, so a hand-edited save loaded events
     // stamped tick 999999, naming a ghost agentId with an object
@@ -1508,11 +1507,47 @@ export class SimEngine {
     // event both displayed verbatim in the Event Log and console.
     const nameById = new Map(this.agents.map(a => [a.id, a.name]))
     const timeForTick = (tick: number) => { const m = 480 + tick; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
+    // The message is the one displayed field the checks above still
+    // trusted verbatim — time and agentName are re-derived below
+    // because log() derives them, but each category's message is
+    // just as fixed a template: MOVEMENT and GOAL name a goal that
+    // happens at the event's location for that agent (the same
+    // agreement LOCATIONS_FOR_TARGET_STATE enforces on targets,
+    // with Working at the agent's own workplace), SOCIAL names the
+    // other conversationalist, and SYSTEM names the role the agent
+    // joined as. Every log() call also passes a real agent at a
+    // real location — no caller ever logs the null 'System' agent
+    // or a null location — so a hand-edited save loaded forged
+    // history text the Event Log and console displayed as fact: a
+    // "completed work" GOAL at Central Park for an office worker,
+    // an "arrived at Office Building to eat" MOVEMENT, a null-agent
+    // SYSTEM row announcing the city was deleted, and arbitrary
+    // SOCIAL text. Drop rows whose message log() could not have
+    // written, with the other forged rows; a SOCIAL row dropped
+    // here orphans its memories, which the coherence filter below
+    // drops with it. A real save is never touched: a 20k-minute
+    // probe on three seeds (chaos operations included) held every
+    // template, with no null-agent or null-location event.
+    const agentById = new Map(this.agents.map(a => [a.id, a]))
+    const goalsAtLocation = (locId: string, workplace: string) => Object.entries(GOAL_FOR_TARGET_STATE).filter(([state]) => state === 'Working' ? locId === workplace : LOCATIONS_FOR_TARGET_STATE[state].includes(locId)).map(([, goal]) => goal.toLowerCase())
+    const messageOk = (e: any) => {
+      const a = agentById.get(e.agentId); const loc = LOCATIONS.find(l => l.id === e.locationId)
+      if (!a || !loc) return false
+      if (e.category === 'SYSTEM') return e.message === `${a.name} joined Smallville as ${a.role}.`
+      if (e.category === 'SOCIAL') {
+        const pre = `${a.name} and `, suf = ` talked at ${loc.name} about their day.`
+        if (!e.message.startsWith(pre) || !e.message.endsWith(suf)) return false
+        const otherName = e.message.slice(pre.length, e.message.length - suf.length)
+        return this.agents.some(o => o.id !== a.id && o.name === otherName)
+      }
+      const goals = goalsAtLocation(loc.id, a.workplace)
+      return e.category === 'MOVEMENT' ? goals.some(g => e.message === `${a.name} arrived at ${loc.name} to ${g}.`) : goals.some(g => e.message === `${a.name} completed ${g}.`)
+    }
     const okEvent = (e: any) => e && typeof e === 'object' && typeof e.id === 'string' && e.id.trim() !== '' && Number.isInteger(e.tick) && e.tick >= 0 && e.tick <= s.tick && EVENT_CATEGORIES.includes(e.category) && typeof e.message === 'string'
-      && (e.agentId === null || (typeof e.agentId === 'string' && seenIds.has(e.agentId)))
-      && (e.locationId === null || LOCATIONS.some(l => l.id === e.locationId))
-      && (e.category !== 'MOVEMENT' || e.locationId !== null)
+      && typeof e.agentId === 'string' && seenIds.has(e.agentId)
+      && LOCATIONS.some(l => l.id === e.locationId)
       && (e.category !== 'SOCIAL' || e.locationId === 'park' || e.locationId === 'cafe')
+      && messageOk(e)
     // Shape is not the whole live invariant for history either. Live
     // ids are unique (nid), memories are capped at 1000 with an owner
     // in the agent list and a tick no later than the engine's own,
@@ -1584,9 +1619,16 @@ export class SimEngine {
     // relationships (already mirror-repaired above); the tags are
     // derived the same way ('social' + location, or
     // 'relationship'), so re-derive them instead of trusting a
-    // saved copy. A real save is never touched: a 20k-minute
-    // probe on two seeds held every one of these invariants at
-    // the 1000-memory cap.
+    // saved copy. The summary is derived too — tryPair builds it
+    // from the two names and the location, the episodic text
+    // naming the event's agent first — but it was trusted
+    // verbatim, so a coherent row could still carry forged text
+    // ("Relationship with the Moon worsened after a betrayal")
+    // that the Memories view and the inspector's Recent Memories
+    // displayed as the agent's own history. Re-derive it with the
+    // tags. A real save is never touched: a 20k-minute probe on
+    // two seeds held every one of these invariants at the
+    // 1000-memory cap.
     const eventById = new Map(survivingEvents.map((ev: any) => [ev.id, ev]))
     const coherentMemory = (m: any) => {
       const ev = eventById.get(m.sourceEventId)
@@ -1598,7 +1640,7 @@ export class SimEngine {
       const owner = this.agents.find(a => a.id === m.ownerId)
       return !!owner && owner.relationships[other] !== undefined
     }
-    this.memories = dedupeById((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick && coherentMemory(m))).slice(0, 1000).map((m: any) => { m.importance = Math.max(0, Math.min(10, m.importance)); m.valence = Math.max(-1, Math.min(1, m.valence)); m.tags = m.type === 'relationship' ? ['relationship'] : ['social', m.locationId]; return m })
+    this.memories = dedupeById((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick && coherentMemory(m))).slice(0, 1000).map((m: any) => { m.importance = Math.max(0, Math.min(10, m.importance)); m.valence = Math.max(-1, Math.min(1, m.valence)); m.tags = m.type === 'relationship' ? ['relationship'] : ['social', m.locationId]; const locName = LOCATIONS.find(l => l.id === m.locationId)!.name; if (m.type === 'relationship') m.summary = `Relationship with ${nameById.get(m.agentIds[0])} improved after talking at ${locName}.`; else { const firstId = eventById.get(m.sourceEventId).agentId; m.summary = `${nameById.get(firstId)} and ${nameById.get(firstId === m.ownerId ? m.agentIds[0] : m.ownerId)} talked at ${locName} about their day.` } return m })
     const referencedEvents = new Set(this.memories.map(m => m.sourceEventId))
     this.events = survivingEvents.filter((ev: any, i: number) => i < 500 || referencedEvents.has(ev.id))
     this.tick = s.tick; this.simMinutes = s.simMinutes; this.completed = s.completed; this.interactions = s.interactions

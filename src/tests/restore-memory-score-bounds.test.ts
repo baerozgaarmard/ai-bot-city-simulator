@@ -7,19 +7,21 @@ const drive = (e: SimEngine, minutes: number) => {
 }
 
 // Synthetic rows are built as genuine conversation history — a
-// SOCIAL source event at the park at the memory's own tick, the
-// other participant in agentIds, and a mirrored relationship
-// entry — because restore() now drops memory rows that do not
-// cohere with their source event; these tests exercise the score
-// bounds, not the coherence drop.
+// SOCIAL source event at the park at the memory's own tick with
+// tryPair's message text, the other participant in agentIds, a
+// mirrored relationship entry, and the episodic summary tryPair
+// writes — because restore() drops memory rows that do not
+// cohere with their source event and re-derives summaries; these
+// tests exercise the score bounds, not the coherence drop.
 const timeForTick = (tick: number) => { const m = 480 + tick; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
 const pairUp = (snap: any) => { const [a, b] = snap.agents; a.relationships[b.id] = 58; b.relationships[a.id] = 58 }
-const mem = (snap: any, over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: snap.agents[0].id, type: 'episodic', tick: snap.tick, agentIds: [snap.agents[1].id], locationId: 'park', summary: 'x', importance: 5, valence: 1, sourceEventId: 'ev-x', tags: ['social', 'park'], ...over })
+const summary = (snap: any) => `${snap.agents[0].name} and ${snap.agents[1].name} talked at Central Park about their day.`
+const mem = (snap: any, over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: snap.agents[0].id, type: 'episodic', tick: snap.tick, agentIds: [snap.agents[1].id], locationId: 'park', summary: summary(snap), importance: 5, valence: 1, sourceEventId: 'ev-x', tags: ['social', 'park'], ...over })
 // Each forged memory needs its own source event at its own tick:
 // restore() drops memories whose source event does not survive or
 // does not agree with the memory, and these tests need the rows
 // alive to check their scores.
-const withSourceEvent = (snap: any, id: string, tick: number) => { snap.events.unshift({ id, tick, time: timeForTick(tick), category: 'SOCIAL', agentId: snap.agents[0].id, agentName: snap.agents[0].name, locationId: 'park', message: 'x' }); return snap }
+const withSourceEvent = (snap: any, id: string, tick: number) => { snap.events.unshift({ id, tick, time: timeForTick(tick), category: 'SOCIAL', agentId: snap.agents[0].id, agentName: snap.agents[0].name, locationId: 'park', message: summary(snap) }); return snap }
 
 // restore() normalized history ids, ticks, owners and counts to the
 // live bounds, but trusted a memory's scoring fields as long as
@@ -40,9 +42,9 @@ describe('restore() bounds memory scoring fields', () => {
     const owner = snap.agents[0].id
     pairUp(snap)
     snap.memories = [
-      mem(snap, { id: 'mem-hijack', ownerId: owner, tick: 0, summary: 'forged ancient', importance: 1_000_000, sourceEventId: 'ev-hijack' }),
-      mem(snap, { id: 'mem-buried', ownerId: owner, tick: snap.tick, summary: 'buried recent', importance: -1000, sourceEventId: 'ev-buried' }),
-      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, summary: 'real recent', importance: 10, sourceEventId: 'ev-real' }),
+      mem(snap, { id: 'mem-hijack', ownerId: owner, tick: 0, importance: 1_000_000, sourceEventId: 'ev-hijack' }),
+      mem(snap, { id: 'mem-buried', ownerId: owner, tick: snap.tick, importance: -1000, sourceEventId: 'ev-buried' }),
+      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, importance: 10, sourceEventId: 'ev-real' }),
     ]
     withSourceEvent(snap, 'ev-hijack', 0)
     withSourceEvent(snap, 'ev-buried', snap.tick)
@@ -53,11 +55,12 @@ describe('restore() bounds memory scoring fields', () => {
     expect(byId.get('mem-hijack')!.importance).toBeLessThanOrEqual(10)
     expect(byId.get('mem-buried')!.importance).toBeGreaterThanOrEqual(0)
     expect(byId.get('mem-real')!.importance).toBe(10)
-    // The real recent memory wins now, and still wins after the sim
-    // runs on: a bounded importance decays like every live memory.
-    expect(e.relevantMemories(owner)[0].summary).toBe('real recent')
+    // The real recent memory wins now, and the forged one still does
+    // not top relevance after the sim runs on: a bounded importance
+    // decays like every live memory.
+    expect(e.relevantMemories(owner)[0].id).toBe('mem-real')
     drive(e, 2000)
-    expect(e.relevantMemories(owner)[0].summary).not.toBe('forged ancient')
+    expect(e.relevantMemories(owner)[0].id).not.toBe('mem-hijack')
   })
 
   it('a memory with a non-finite valence does not load, and valence is bounded', () => {

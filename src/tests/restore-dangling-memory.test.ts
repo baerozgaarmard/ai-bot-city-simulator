@@ -58,8 +58,12 @@ describe('restore() drops memories whose source event does not survive', () => {
     const victim = s.memories[0]
     const evIdx = s.events.findIndex((x: any) => x.id === victim.sourceEventId)
     const [ev] = s.events.splice(evIdx, 1)
-    // Pad the log so the referenced event falls past the retention cut.
-    for (let i = 0; i < 600; i++) s.events.unshift({ id: `ev-pad-${i}`, tick: s.tick, time: '08:00', category: 'SYSTEM', agentId: null, agentName: 'System', locationId: null, message: 'pad' })
+    // Pad the log so the referenced event falls past the retention
+    // cut. The pads are genuine SYSTEM rows (addAgent's template):
+    // restore() drops events log() could not have written, and
+    // these tests exercise retention, not that drop.
+    const padAgent = s.agents[0]
+    for (let i = 0; i < 600; i++) s.events.unshift({ id: `ev-pad-${i}`, tick: s.tick, time: '08:00', category: 'SYSTEM', agentId: padAgent.id, agentName: padAgent.name, locationId: 'cafe', message: `${padAgent.name} joined Smallville as ${padAgent.role}.` })
     s.events.push(ev)
     const e = new SimEngine(7)
     e.restore(s)

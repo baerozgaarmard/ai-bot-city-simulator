@@ -7,14 +7,17 @@ const drive = (e: SimEngine, minutes: number) => {
 }
 
 // Synthetic rows are built as genuine conversation history — a
-// SOCIAL source event at the park, the other participant in
-// agentIds, and a mirrored relationship entry — because restore()
-// now drops memory rows that do not cohere with their source
-// event; these tests exercise the bounds, not the coherence drop.
+// SOCIAL source event at the park with tryPair's message text,
+// the other participant in agentIds, a mirrored relationship
+// entry, and the episodic summary tryPair writes — because
+// restore() drops memory rows that do not cohere with their
+// source event and re-derives summaries; these tests exercise
+// the bounds, not the coherence drop.
 const timeForTick = (tick: number) => { const m = 480 + tick; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
 const pairUp = (snap: any) => { const [a, b] = snap.agents; a.relationships[b.id] = 58; b.relationships[a.id] = 58 }
-const mem = (snap: any, over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: snap.agents[0].id, type: 'episodic', tick: snap.tick, agentIds: [snap.agents[1].id], locationId: 'park', summary: 'x', importance: 5, valence: 1, sourceEventId: 'ev-x', tags: ['social', 'park'], ...over })
-const ev = (snap: any, over: Record<string, unknown>) => ({ id: 'ev-x', tick: snap.tick, time: timeForTick(snap.tick), category: 'SOCIAL', agentId: snap.agents[0].id, agentName: snap.agents[0].name, locationId: 'park', message: 'x', ...over })
+const summary = (snap: any) => `${snap.agents[0].name} and ${snap.agents[1].name} talked at Central Park about their day.`
+const mem = (snap: any, over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: snap.agents[0].id, type: 'episodic', tick: snap.tick, agentIds: [snap.agents[1].id], locationId: 'park', summary: summary(snap), importance: 5, valence: 1, sourceEventId: 'ev-x', tags: ['social', 'park'], ...over })
+const ev = (snap: any, over: Record<string, unknown>) => ({ id: 'ev-x', tick: snap.tick, time: timeForTick(snap.tick), category: 'SOCIAL', agentId: snap.agents[0].id, agentName: snap.agents[0].name, locationId: 'park', message: summary(snap), ...over })
 
 // restore() dropped malformed history rows (null entries) but trusted
 // every well-shaped one, so a hand-edited save could break the live
@@ -34,14 +37,14 @@ describe('restore() normalizes history to the live bounds', () => {
     const owner = snap.agents[0].id
     pairUp(snap)
     snap.memories = [
-      mem(snap, { id: 'mem-future', ownerId: owner, tick: 999999, summary: 'future mine', importance: 1 }),
-      mem(snap, { id: 'mem-orphan', ownerId: 'agent-ghost', tick: snap.tick, summary: 'orphan' }),
-      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, summary: 'real recent', importance: 10, sourceEventId: 'ev-real' }),
-      ...Array.from({ length: 3000 }, () => mem(snap, { id: 'mem-dup', ownerId: owner, tick: snap.tick, summary: 'dup', sourceEventId: 'ev-dup' })),
+      mem(snap, { id: 'mem-future', ownerId: owner, tick: 999999, importance: 1 }),
+      mem(snap, { id: 'mem-orphan', ownerId: 'agent-ghost', tick: snap.tick }),
+      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, importance: 10, sourceEventId: 'ev-real' }),
+      ...Array.from({ length: 3000 }, () => mem(snap, { id: 'mem-dup', ownerId: owner, tick: snap.tick, sourceEventId: 'ev-dup' })),
     ]
     snap.events = [
-      ...Array.from({ length: 5000 }, () => ev(snap, { id: 'ev-dup', tick: snap.tick, message: 'dup' })),
-      ev(snap, { id: 'ev-real', tick: snap.tick, message: 'real' }),
+      ...Array.from({ length: 5000 }, () => ev(snap, { id: 'ev-dup', tick: snap.tick })),
+      ev(snap, { id: 'ev-real', tick: snap.tick }),
     ]
     const e = new SimEngine(7)
     expect(() => e.restore(snap)).not.toThrow()
@@ -55,7 +58,7 @@ describe('restore() normalizes history to the live bounds', () => {
     expect(e.events.length).toBeLessThanOrEqual(502)
     // The future memory no longer hijacks relevance: the real recent
     // memory is the most relevant one for its owner.
-    expect(e.relevantMemories(owner)[0].summary).toBe('real recent')
+    expect(e.relevantMemories(owner)[0].id).toBe('mem-real')
     // The bounds hold while the sim runs on: log()'s pruning can
     // shrink the log again instead of keeping every duplicate copy.
     drive(e, 3000)
@@ -69,10 +72,10 @@ describe('restore() normalizes history to the live bounds', () => {
     const snap: any = src.snapshot()
     const owner = snap.agents[0].id
     pairUp(snap)
-    snap.memories = [mem(snap, { id: 'mem-old', ownerId: owner, tick: 0, summary: 'old', sourceEventId: 'ev-old' })]
+    snap.memories = [mem(snap, { id: 'mem-old', ownerId: owner, tick: 0, sourceEventId: 'ev-old' })]
     snap.events = [
       ...Array.from({ length: 600 }, (_, i) => ev(snap, { id: `ev-${i}`, tick: snap.tick })),
-      ev(snap, { id: 'ev-old', tick: 0, time: timeForTick(0), message: 'referenced' }),
+      ev(snap, { id: 'ev-old', tick: 0, time: timeForTick(0) }),
     ]
     const e = new SimEngine(7)
     e.restore(snap)
