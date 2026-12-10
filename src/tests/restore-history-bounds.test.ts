@@ -6,8 +6,15 @@ const drive = (e: SimEngine, minutes: number) => {
   for (let i = 0; i < minutes; i++) e.step(1, acc)
 }
 
-const mem = (over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: '', type: 'episodic', tick: 0, agentIds: [], locationId: null, summary: 'x', importance: 5, valence: 0, sourceEventId: 'ev-x', tags: [], ...over })
-const ev = (over: Record<string, unknown>) => ({ id: 'ev-x', tick: 0, time: '08:00', category: 'SYSTEM', agentId: null, agentName: 'System', locationId: null, message: 'x', ...over })
+// Synthetic rows are built as genuine conversation history — a
+// SOCIAL source event at the park, the other participant in
+// agentIds, and a mirrored relationship entry — because restore()
+// now drops memory rows that do not cohere with their source
+// event; these tests exercise the bounds, not the coherence drop.
+const timeForTick = (tick: number) => { const m = 480 + tick; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
+const pairUp = (snap: any) => { const [a, b] = snap.agents; a.relationships[b.id] = 58; b.relationships[a.id] = 58 }
+const mem = (snap: any, over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: snap.agents[0].id, type: 'episodic', tick: snap.tick, agentIds: [snap.agents[1].id], locationId: 'park', summary: 'x', importance: 5, valence: 1, sourceEventId: 'ev-x', tags: ['social', 'park'], ...over })
+const ev = (snap: any, over: Record<string, unknown>) => ({ id: 'ev-x', tick: snap.tick, time: timeForTick(snap.tick), category: 'SOCIAL', agentId: snap.agents[0].id, agentName: snap.agents[0].name, locationId: 'park', message: 'x', ...over })
 
 // restore() dropped malformed history rows (null entries) but trusted
 // every well-shaped one, so a hand-edited save could break the live
@@ -25,15 +32,16 @@ describe('restore() normalizes history to the live bounds', () => {
     drive(src, 500)
     const snap: any = src.snapshot()
     const owner = snap.agents[0].id
+    pairUp(snap)
     snap.memories = [
-      mem({ id: 'mem-future', ownerId: owner, tick: 999999, summary: 'future mine', importance: 1 }),
-      mem({ id: 'mem-orphan', ownerId: 'agent-ghost', tick: snap.tick, summary: 'orphan' }),
-      mem({ id: 'mem-real', ownerId: owner, tick: snap.tick, summary: 'real recent', importance: 10, sourceEventId: 'ev-real' }),
-      ...Array.from({ length: 3000 }, () => mem({ id: 'mem-dup', ownerId: owner, tick: snap.tick, summary: 'dup', sourceEventId: 'ev-dup' })),
+      mem(snap, { id: 'mem-future', ownerId: owner, tick: 999999, summary: 'future mine', importance: 1 }),
+      mem(snap, { id: 'mem-orphan', ownerId: 'agent-ghost', tick: snap.tick, summary: 'orphan' }),
+      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, summary: 'real recent', importance: 10, sourceEventId: 'ev-real' }),
+      ...Array.from({ length: 3000 }, () => mem(snap, { id: 'mem-dup', ownerId: owner, tick: snap.tick, summary: 'dup', sourceEventId: 'ev-dup' })),
     ]
     snap.events = [
-      ...Array.from({ length: 5000 }, () => ev({ id: 'ev-dup', tick: snap.tick, message: 'dup' })),
-      ev({ id: 'ev-real', tick: snap.tick, message: 'real' }),
+      ...Array.from({ length: 5000 }, () => ev(snap, { id: 'ev-dup', tick: snap.tick, message: 'dup' })),
+      ev(snap, { id: 'ev-real', tick: snap.tick, message: 'real' }),
     ]
     const e = new SimEngine(7)
     expect(() => e.restore(snap)).not.toThrow()
@@ -60,10 +68,11 @@ describe('restore() normalizes history to the live bounds', () => {
     drive(src, 100)
     const snap: any = src.snapshot()
     const owner = snap.agents[0].id
-    snap.memories = [mem({ id: 'mem-old', ownerId: owner, tick: snap.tick, summary: 'old', sourceEventId: 'ev-old' })]
+    pairUp(snap)
+    snap.memories = [mem(snap, { id: 'mem-old', ownerId: owner, tick: 0, summary: 'old', sourceEventId: 'ev-old' })]
     snap.events = [
-      ...Array.from({ length: 600 }, (_, i) => ev({ id: `ev-${i}`, tick: snap.tick })),
-      ev({ id: 'ev-old', tick: 0, message: 'referenced' }),
+      ...Array.from({ length: 600 }, (_, i) => ev(snap, { id: `ev-${i}`, tick: snap.tick })),
+      ev(snap, { id: 'ev-old', tick: 0, time: timeForTick(0), message: 'referenced' }),
     ]
     const e = new SimEngine(7)
     e.restore(snap)

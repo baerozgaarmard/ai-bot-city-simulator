@@ -67,6 +67,17 @@ export const AGENT_STATES: readonly AgentState[] = ['Idle', 'Walking', 'Commutin
 // options are exactly the categories live operation produces.
 export const EVENT_CATEGORIES: readonly SimEvent['category'][] = ['MOVEMENT', 'SOCIAL', 'GOAL', 'SYSTEM']
 
+// Every memory type addMemory can ever write: tryPair writes the
+// episodic pair and the relationship pair for a conversation, and
+// nothing else in live operation creates a memory. The Memory union
+// used to carry two more — 'semantic' and 'short-term', leftovers
+// with no writer — and restore() accepted any string as a memory's
+// type, so a hand-edited save loaded a '[banana]' row the Memories
+// view displayed verbatim forever. A type outside this list is a
+// row live operation cannot produce, dropped like a forged event
+// category.
+export const MEMORY_TYPES: readonly Memory['type'][] = ['episodic', 'relationship']
+
 // The goal each activity target state belongs to, read off pickGoal's
 // candidate list (Work -> Working, Eat -> Eating, ...). Live operation
 // sets goal and _target together in setGoal, so a saved target always
@@ -1481,8 +1492,27 @@ export class SimEngine {
     // must be one log() emits (EVENT_CATEGORIES): a forged category
     // loaded as a row the console filter could never select and the
     // Event Log showed under a category the city never produces.
-    const okMemory = (m: any) => m && typeof m === 'object' && typeof m.id === 'string' && typeof m.type === 'string' && typeof m.summary === 'string' && typeof m.ownerId === 'string' && typeof m.sourceEventId === 'string' && Number.isFinite(m.tick) && Number.isFinite(m.importance) && Number.isFinite(m.valence) && Array.isArray(m.agentIds)
-    const okEvent = (e: any) => e && typeof e === 'object' && typeof e.id === 'string' && typeof e.time === 'string' && EVENT_CATEGORIES.includes(e.category) && typeof e.agentName === 'string' && typeof e.message === 'string'
+    const okMemory = (m: any) => m && typeof m === 'object' && typeof m.id === 'string' && m.id.trim() !== '' && MEMORY_TYPES.includes(m.type) && typeof m.summary === 'string' && typeof m.ownerId === 'string' && typeof m.sourceEventId === 'string' && Number.isFinite(m.tick) && Number.isFinite(m.importance) && Number.isFinite(m.valence) && Array.isArray(m.agentIds)
+    // An event row must be one log() could have written: a whole tick
+    // on this timeline, an agent the world holds (or the null agent
+    // log() names 'System'), and a location that exists — MOVEMENT
+    // and SOCIAL events always carry one (arrive() and tryPair() log
+    // at a location), and a SOCIAL event only ever happens where
+    // Socialize does, the park or the cafe. The old shape check
+    // looked at none of this, so a hand-edited save loaded events
+    // stamped tick 999999, naming a ghost agentId with an object
+    // for a locationId. The time and agentName fields are derived
+    // in log() — time from the tick's clock, agentName from the
+    // agent — so they are re-derived below instead of trusted: a
+    // forged '99:99' clock and an 'Alice' attribution on Noah's
+    // event both displayed verbatim in the Event Log and console.
+    const nameById = new Map(this.agents.map(a => [a.id, a.name]))
+    const timeForTick = (tick: number) => { const m = 480 + tick; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
+    const okEvent = (e: any) => e && typeof e === 'object' && typeof e.id === 'string' && e.id.trim() !== '' && Number.isInteger(e.tick) && e.tick >= 0 && e.tick <= s.tick && EVENT_CATEGORIES.includes(e.category) && typeof e.message === 'string'
+      && (e.agentId === null || (typeof e.agentId === 'string' && seenIds.has(e.agentId)))
+      && (e.locationId === null || LOCATIONS.some(l => l.id === e.locationId))
+      && (e.category !== 'MOVEMENT' || e.locationId !== null)
+      && (e.category !== 'SOCIAL' || e.locationId === 'park' || e.locationId === 'cafe')
     // Shape is not the whole live invariant for history either. Live
     // ids are unique (nid), memories are capped at 1000 with an owner
     // in the agent list and a tick no later than the engine's own,
@@ -1528,9 +1558,47 @@ export class SimEngine {
     // source event nobody can inspect. Drop them with the other
     // rows live operation cannot produce. A real save is never
     // touched: snapshot() writes every referenced event, well-formed.
-    const survivingEvents = dedupeById(Array.isArray(s.events) ? s.events.filter(okEvent) : [])
-    const survivingEventIds = new Set(survivingEvents.map((ev: any) => ev.id))
-    this.memories = dedupeById((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick && survivingEventIds.has(m.sourceEventId))).slice(0, 1000).map((m: any) => { m.importance = Math.max(0, Math.min(10, m.importance)); m.valence = Math.max(-1, Math.min(1, m.valence)); return m })
+    const survivingEvents = dedupeById(Array.isArray(s.events) ? s.events.filter(okEvent) : []).map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; return ev })
+    // Existence of the source event is not the whole link either.
+    // tryPair is the only memory writer, and it writes each memory
+    // in the same call that logs its SOCIAL event: the memory's
+    // tick and location are that event's, its one participant is
+    // the other conversationalist (a live agent, never the owner),
+    // the event's agent is exactly one of the pair, and the
+    // conversation increments both relationship scores in the same
+    // call — scores nothing ever deletes, so a live memory's pair
+    // always holds a relationship entry. The filters above checked
+    // none of that, so a hand-edited save loaded a memory naming
+    // its owner as its own participant, one naming a ghost, and
+    // one naming a real agent who was never in the conversation —
+    // the last hijacking relevance outright, since
+    // relevantMemories adds +50 and relevanceWhy reports "Shares a
+    // participant with this agent" for any participant id it is
+    // handed. A memory sourced from a MOVEMENT event, stamped
+    // five ticks before its source at a location the conversation
+    // never visited, and a "Relationship with X improved" memory
+    // whose relationship entries the same save deleted — the
+    // inspector's Recent Memories contradicting its Relationships
+    // panel — all loaded the same way. Drop rows that do not
+    // cohere with their source event and the restored
+    // relationships (already mirror-repaired above); the tags are
+    // derived the same way ('social' + location, or
+    // 'relationship'), so re-derive them instead of trusting a
+    // saved copy. A real save is never touched: a 20k-minute
+    // probe on two seeds held every one of these invariants at
+    // the 1000-memory cap.
+    const eventById = new Map(survivingEvents.map((ev: any) => [ev.id, ev]))
+    const coherentMemory = (m: any) => {
+      const ev = eventById.get(m.sourceEventId)
+      if (!ev || ev.category !== 'SOCIAL' || m.agentIds.length !== 1) return false
+      const other = m.agentIds[0]
+      if (typeof other !== 'string' || other === m.ownerId || !seenIds.has(other)) return false
+      if (m.tick !== ev.tick || m.locationId !== ev.locationId) return false
+      if ((ev.agentId === m.ownerId) === (ev.agentId === other)) return false
+      const owner = this.agents.find(a => a.id === m.ownerId)
+      return !!owner && owner.relationships[other] !== undefined
+    }
+    this.memories = dedupeById((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick && coherentMemory(m))).slice(0, 1000).map((m: any) => { m.importance = Math.max(0, Math.min(10, m.importance)); m.valence = Math.max(-1, Math.min(1, m.valence)); m.tags = m.type === 'relationship' ? ['relationship'] : ['social', m.locationId]; return m })
     const referencedEvents = new Set(this.memories.map(m => m.sourceEventId))
     this.events = survivingEvents.filter((ev: any, i: number) => i < 500 || referencedEvents.has(ev.id))
     this.tick = s.tick; this.simMinutes = s.simMinutes; this.completed = s.completed; this.interactions = s.interactions
