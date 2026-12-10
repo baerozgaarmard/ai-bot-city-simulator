@@ -87,10 +87,17 @@ describe('co-located name labels', () => {
     expect(update).toMatch(/labelSlotOffset\(slot, group\.length, maxW, maxH\)/)
     expect(update).toMatch(/label\.width/)
     expect(update).toMatch(/label\.height/)
-    expect(update).toMatch(/o\.label\.setPosition\(gx \+ lo\.dx, gy - 86 \+ lo\.dy\)/)
-    // Northern label rows keep the agent's label depth so they stay
-    // in front of the building at their tile; only southern rows
-    // gain depth with their lower screen position.
-    expect(update).toMatch(/o\.label\.setDepth\(gy \+ 3 \+ Math\.max\(0, lo\.dy\)\)/)
+    // The label stack anchors to the group's top sprite row
+    // (topGy - 88 + lo.dy, rows stacking upward), so the lowest
+    // label clears every sprite top in the group; anchoring to
+    // each agent's own gy let southern rows cover sprites (see
+    // label-sprite-coverage.test.ts).
+    expect(update).toMatch(/labelAnchorY\.get\(s\.id\) \?\? s\.gy\) - 88 \+ lo\.dy/)
+    expect(update).toMatch(/o\.label\.setPosition\(lg\.lx, lg\.ly\)/)
+    // Labels keep depth gy + 3 (in front of the building at their
+    // tile) unless their rect overlaps a sprite, when they drop
+    // behind it (sDepth - 0.5) so no label hides an agent.
+    expect(update).toMatch(/lg\.depth = Math\.min\(lg\.depth, sDepth - 0\.5\)/)
+    expect(update).toMatch(/o\.label\.setDepth\(lg\.depth\)/)
   })
 })

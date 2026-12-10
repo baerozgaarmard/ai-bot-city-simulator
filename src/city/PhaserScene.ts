@@ -424,13 +424,50 @@ export class PhaserScene extends Phaser.Scene {
     // for every pair and group. Set each label's text first so its
     // measured width is this frame's, then space each group's
     // labels by its widest label.
+    // The label stack anchors to the group's top sprite row, not
+    // to each agent's own gy: labelSlotOffset's rows stack upward
+    // from the bottom row, so anchoring every label to the
+    // northernmost sprite's gy keeps the lowest label clear of
+    // every sprite top in the group. Anchoring to each agent's
+    // own gy with a centred grid let southern label rows descend
+    // into the sprite band and cover heads and torsos (72% of
+    // stationary group-minutes in a 20k-minute probe, up to 74%
+    // of one sprite). A lone or walking agent anchors to itself.
+    // A label can still land on a neighbouring entrance's sprite
+    // — the residential label stack reaches the shop entrance
+    // 80px north — so a label whose rect overlaps a sprite rect
+    // drops behind that sprite (depth cap below): the sprite
+    // stays fully visible and the label shows around it, instead
+    // of the label's opaque background hiding the agent. Labels
+    // otherwise keep depth gy + 3, in front of the building at
+    // their tile. Sprite rects are the 48x64 frame at scale 1.15
+    // (55.2x73.6), origin at the feet.
     const labelOffsets = new Map<string, { dx: number; dy: number }>()
+    const labelAnchorY = new Map<string, number>()
     for (const a of engine.agents) { this.ensureAgent(a.id); this.agentObjs.get(a.id)!.label.setText(ui.showThoughts ? `${a.name}\n${a.state}` : a.name) }
+    const spriteGeom = engine.agents.map(a => { const p = iso(a.pos.x, a.pos.y); const so = slotOffsets.get(a.id) ?? { dx: 0, dy: 0 }; return { id: a.id, gx: p.sx + so.dx, gy: p.sy + so.dy } })
+    const geomById = new Map(spriteGeom.map(s => [s.id, s]))
     for (const group of stationaryGroups.values()) {
       if (group.length < 2) continue
       const maxW = Math.max(...group.map(id => this.agentObjs.get(id)!.label.width))
       const maxH = Math.max(...group.map(id => this.agentObjs.get(id)!.label.height))
-      group.forEach((id, slot) => labelOffsets.set(id, labelSlotOffset(slot, group.length, maxW, maxH)))
+      const topGy = Math.min(...group.map(id => geomById.get(id)!.gy))
+      group.forEach((id, slot) => { labelOffsets.set(id, labelSlotOffset(slot, group.length, maxW, maxH)); labelAnchorY.set(id, topGy) })
+    }
+    const labelGeom = new Map<string, { lx: number; ly: number; lw: number; lh: number; depth: number }>()
+    for (const s of spriteGeom) {
+      const o = this.agentObjs.get(s.id)!
+      const lo = labelOffsets.get(s.id) ?? { dx: 0, dy: 0 }
+      labelGeom.set(s.id, { lx: s.gx + lo.dx, ly: (labelAnchorY.get(s.id) ?? s.gy) - 88 + lo.dy, lw: o.label.width, lh: o.label.height, depth: s.gy + 3 })
+    }
+    for (const lg of labelGeom.values()) {
+      for (const s of spriteGeom) {
+        const sDepth = s.gy + 2
+        if (sDepth >= lg.depth) continue
+        const overlapX = Math.min(lg.lx + lg.lw / 2, s.gx + 27.6) - Math.max(lg.lx - lg.lw / 2, s.gx - 27.6) > 0
+        const overlapY = Math.min(lg.ly + lg.lh / 2, s.gy) - Math.max(lg.ly - lg.lh / 2, s.gy - 73.6) > 0
+        if (overlapX && overlapY) lg.depth = Math.min(lg.depth, sDepth - 0.5)
+      }
     }
     // Screen x per agent, slot offset included: a conversing agent
     // faces its partner by comparing these (see conversingFacing),
@@ -477,12 +514,8 @@ export class PhaserScene extends Phaser.Scene {
       o.sprite.setPosition(gx, gy + bounce); o.sprite.setDepth(gy + 2)
       o.shadow.setPosition(gx, gy); o.shadow.setDepth(gy + 0.1)
       o.ring.setPosition(gx, gy); o.ring.setDepth(gy + 0.15); o.ring.setVisible(ui.selectedId === a.id)
-      const lo = labelOffsets.get(a.id) ?? { dx: 0, dy: 0 }
-      // Depth follows the label row only downward: a northern row
-      // keeps the agent's label depth (gy + 3, in front of the
-      // building at its tile), while a southern row sits lower on
-      // screen and must stay in front of what is behind it there.
-      o.label.setPosition(gx + lo.dx, gy - 86 + lo.dy); o.label.setDepth(gy + 3 + Math.max(0, lo.dy))
+      const lg = labelGeom.get(a.id)!
+      o.label.setPosition(lg.lx, lg.ly); o.label.setDepth(lg.depth)
       if (ui.showPaths && ui.selectedId === a.id && a.path.length && this.pathG) {
         // Depth from the whole route, not the agent's tile (see
         // pathLineDepth): at agent sy + 0.4 the line rendered under

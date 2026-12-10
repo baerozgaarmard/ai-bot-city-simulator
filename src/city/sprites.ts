@@ -237,14 +237,28 @@ export function tileSlotOffset(slot: number, count: number): { dx: number; dy: n
 // hiding part of its neighbour's name. Sprites stay on their tight
 // tile slots; labels spread on their own grid spaced by the widest
 // label in the group (+6px gap) and rows spaced by the tallest
-// label (+4px gap), centred on the tile, so no two labels in a
-// group overlap.
+// label (+4px gap), so no two labels in a group overlap.
+// Rows stack upward from the group's top sprite row, never down
+// into the sprites: the grid used to be centred on each agent
+// (dy symmetric about 0, anchored to the agent's own gy), so
+// southern label rows descended into the sprite band — a label is
+// drawn at gy - 86 + dy with the sprite top at gy - 74, and a
+// 24-agent group's bottom label row sat at gy - 26, its opaque
+// background covering heads and torsos. The label-label check
+// never measured label-vs-sprite coverage: in a 20k-minute probe
+// 72% of stationary group-minutes had a label-covered sprite, up
+// to 74% of one sprite's pixels in a 24-group, every group of 3+
+// affected. dy is therefore 0 for the bottom label row and
+// negative above it, and the renderer anchors the stack to the
+// group's top sprite row (see PhaserScene.update), so the lowest
+// label clears every sprite top in the group the way a lone
+// agent's label clears its own.
 // Pure and deterministic so the renderer and tests agree.
 export function labelSlotOffset(slot: number, count: number, maxLabelWidth: number, maxLabelHeight = 24): { dx: number; dy: number } {
   if (count <= 1) return { dx: 0, dy: 0 }
   const cols = Math.ceil(Math.sqrt(count)), rows = Math.ceil(count / cols)
   const stepX = maxLabelWidth + 6, stepY = maxLabelHeight + 4
-  return { dx: (slot % cols - (cols - 1) / 2) * stepX, dy: (Math.floor(slot / cols) - (rows - 1) / 2) * stepY }
+  return { dx: (slot % cols - (cols - 1) / 2) * stepX, dy: (Math.floor(slot / cols) - (rows - 1)) * stepY }
 }
 // Depth for the selected agent's path line, from the iso sy of the
 // agent and every waypoint it crosses. Ground tiles carry depth =

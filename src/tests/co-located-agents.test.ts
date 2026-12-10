@@ -79,8 +79,13 @@ describe('co-located stationary agents', () => {
     expect(update).toMatch(/o\.ring\.setPosition\(gx, gy\)/)
     // Labels follow the slot position plus their own label-grid
     // offset (labelSlotOffset), so co-located names do not cover
-    // each other the way they did at the bare slot position.
-    expect(update).toMatch(/o\.label\.setPosition\(gx \+ lo\.dx, gy - 86 \+ lo\.dy\)/)
+    // each other the way they did at the bare slot position. The
+    // label geometry is precomputed per agent (labelGeom) because
+    // the stack anchors to the group's top sprite row and a label
+    // overlapping a sprite drops behind it (see
+    // label-sprite-coverage.test.ts).
+    expect(update).toMatch(/o\.label\.setPosition\(lg\.lx, lg\.ly\)/)
+    expect(update).toMatch(/o\.label\.setDepth\(lg\.depth\)/)
     // Walking agents are excluded from the stationary groups.
     expect(update).toMatch(/if \(a\.path\.length\) continue/)
   })
