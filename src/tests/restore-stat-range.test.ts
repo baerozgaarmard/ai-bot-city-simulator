@@ -16,25 +16,32 @@ const drive = (e: SimEngine, minutes: number) => {
 describe('restore() clamps out-of-range stats', () => {
   it('a save with out-of-range stats and traits loads with every value in [0, 100]', () => {
     const src = new SimEngine(42)
-    drive(src, 200)
+    drive(src, 3000)
     const snap: any = src.snapshot()
-    const a0 = snap.agents[0]
+    // Forge the stats on an agent with a real relationship, so the
+    // score clamp assertion below rides on a genuine mirrored pair.
+    const a0 = snap.agents.find((a: any) => Object.keys(a.relationships).length > 0)
+    const otherId = Object.keys(a0.relationships)[0]
+    const other = snap.agents.find((a: any) => a.id === otherId)
+    const c = Math.max(...['episodic', 'relationship'].flatMap(t => [snap.memories.filter((m: any) => m.type === t && m.ownerId === a0.id && m.agentIds[0] === otherId).length, snap.memories.filter((m: any) => m.type === t && m.ownerId === otherId && m.agentIds[0] === a0.id).length]))
     a0.energy = 500; a0.hunger = -50; a0.mood = 999; a0.confidence = -20
     a0.personality.sociability = 500; a0.personality.curiosity = -100
     a0.sociability = 500
     // A real mirrored pair, so the clamp assertion survives the
     // relationship-key repair (restore-relationships.test.ts): the
     // 999 clamps to 100, matching the mirror, and the NaN entry
-    // names no agent and is dropped either way.
-    a0.relationships = { [snap.agents[1].id]: 999, nobody: Number.NaN }
-    snap.agents[1].relationships = { [a0.id]: 100 }
+    // names no agent and is dropped either way. The score then
+    // settles to the value the pair's surviving history proves
+    // (restore-relationship-score-lattice.test.ts).
+    a0.relationships = { [otherId]: 999, nobody: Number.NaN }
+    other.relationships = { [a0.id]: 100 }
     const e = new SimEngine(7)
     e.restore(snap)
-    const a = e.agents[0]
+    const a = e.agents.find(x => x.id === a0.id)!
     expect(a.energy).toBe(100); expect(a.hunger).toBe(0); expect(a.mood).toBe(100); expect(a.confidence).toBe(0)
     expect(a.personality.sociability).toBe(100); expect(a.personality.curiosity).toBe(0)
     expect(a.sociability).toBe(100)
-    expect(a.relationships).toEqual({ [snap.agents[1].id]: 100 })
+    expect(a.relationships).toEqual({ [otherId]: Math.min(100, 50 + 8 * Math.max(c, 1)) })
     // And the values stay in range as the world runs: before the fix
     // energy was still 350 after 600 minutes of drain.
     drive(e, 600)

@@ -1785,13 +1785,37 @@ export class SimEngine {
     // is never touched: a 30k-minute probe on two seeds at the
     // 1000-memory cap held the floor for all 414/420 entries,
     // including 128/120 whose memories had all been pruned.
+    // The floor and the rounding still left scores tryPair cannot
+    // produce: min(100, 50 + 8 * C) only ever takes the values 58,
+    // 66, 74, 82, 90, 98 and 100, but a mirrored 59 beside one
+    // surviving conversation (floor 58) loaded as 59 — and 58.5
+    // rounded to 59 — showing "59/100" in the inspector and
+    // carrying the impossible value into every later conversation
+    // (59 -> 67 -> 75). Snap each score to the lattice value its
+    // conversation count implies. When the surviving history is
+    // complete — fewer than 1000 memories, so the cap never pruned
+    // one — the count is exact, not just a floor, and the score
+    // takes min(100, 50 + 8 * max(c, 1)) outright: a forged 100
+    // beside one surviving conversation in an 80-memory save
+    // loaded as a maxed-out relationship the pair's single talk
+    // never earned. At the cap the count above the floor is
+    // unknowable, so the saved value's implied count is rounded
+    // to the nearest whole conversation (100 keeps its capped
+    // meaning, C >= 7) and raised to the floor. A real save is
+    // never touched: genuine scores already sit on the lattice,
+    // and an uncapped genuine save's scores already equal the
+    // exact value (0 violations on three seeds in a probe).
     const pairMemories = new Map<string, number>()
     for (const m of this.memories) { const k = `${m.type}|${m.ownerId}|${m.agentIds[0]}`; pairMemories.set(k, (pairMemories.get(k) ?? 0) + 1) }
+    const historyComplete = this.memories.length < 1000
     for (const a of this.agents) {
       for (const otherId of Object.keys(a.relationships)) {
         const c = Math.max(...['episodic', 'relationship'].flatMap(t => [pairMemories.get(`${t}|${a.id}|${otherId}`) ?? 0, pairMemories.get(`${t}|${otherId}|${a.id}`) ?? 0]))
-        const floor = Math.min(100, 50 + 8 * Math.max(c, 1))
-        a.relationships[otherId] = Math.min(100, Math.max(Math.round(a.relationships[otherId]), floor))
+        const proven = Math.max(c, 1)
+        if (historyComplete) { a.relationships[otherId] = Math.min(100, 50 + 8 * proven); continue }
+        const v = a.relationships[otherId]
+        const claimed = v >= 100 ? 7 : Math.round((v - 50) / 8)
+        a.relationships[otherId] = Math.min(100, 50 + 8 * Math.max(claimed, proven))
       }
     }
     // A save can hold an agent position that is no longer walkable: a

@@ -28,12 +28,15 @@ describe('restore() drops relationship entries live operation cannot produce', (
     const snap: any = src.snapshot()
     const a0 = snap.agents[0]
     const a1 = snap.agents[1]
-    a0.relationships = { 'ghost-agent-999': 90, [a0.id]: 88, [a1.id]: 74 }
-    a1.relationships = { [a0.id]: 74 }
+    // 58 is the score the entry alone proves (one talk); score
+    // values against history are pinned in
+    // restore-relationship-score-lattice.test.ts.
+    a0.relationships = { 'ghost-agent-999': 90, [a0.id]: 88, [a1.id]: 58 }
+    a1.relationships = { [a0.id]: 58 }
     const e = new SimEngine(7)
     e.restore(snap)
-    expect(e.agents[0].relationships).toEqual({ [a1.id]: 74 })
-    expect(e.agents[1].relationships).toEqual({ [a0.id]: 74 })
+    expect(e.agents[0].relationships).toEqual({ [a1.id]: 58 })
+    expect(e.agents[1].relationships).toEqual({ [a0.id]: 58 })
   })
 
   it('drops a one-sided entry so neither inspector contradicts the other', () => {
