@@ -1737,6 +1737,41 @@ export class SimEngine {
     const socialEvents = this.events.filter(ev => ev.category === 'SOCIAL').length
     this.completed = Math.min(Math.max(s.completed, goalEvents), Math.max(this.agents.length * s.tick, goalEvents))
     this.interactions = Math.min(Math.max(s.interactions, socialEvents), Math.max(Math.floor(this.agents.length / 2) * s.tick, socialEvents))
+    // Relationship scores are bounded by the surviving history the
+    // same way the counters are. tryPair is the only writer: each
+    // conversation adds +8 from the 50 default, capped at 100, to
+    // both participants together, and writes exactly one episodic
+    // and one relationship memory per participant — so a pair's
+    // score is min(100, 50 + 8 * C) for its conversation count C,
+    // and the surviving memories of either type lower-bound C
+    // (pruning at the 1000 cap only removes them). An entry alone
+    // proves C >= 1 even when every memory of the pair was pruned,
+    // so no live score sits below min(100, 50 + 8 * max(c, 1)), and
+    // live scores are whole numbers. The repairs above checked the
+    // entries' keys and mirror equality and clamped them to
+    // [0, 100], but never compared a value against the history: a
+    // hand-edited save loaded a pair at 0/0 beside two surviving
+    // "Relationship with Leo improved" memories (the genuine score
+    // was 66) — the inspector showed "Leo: 0/100" against Recent
+    // Memories saying the relationship had improved twice, and the
+    // pair's next conversation only reached 8 — and a mirrored
+    // 58.5 persisted as "58.5/100". Raise each score to its
+    // history floor and round it to the whole number live scores
+    // are; the floor is pair-level (the larger surviving count of
+    // the two directions), so both sides rise together and the
+    // mirror the repair above restored still holds. A real save
+    // is never touched: a 30k-minute probe on two seeds at the
+    // 1000-memory cap held the floor for all 414/420 entries,
+    // including 128/120 whose memories had all been pruned.
+    const pairMemories = new Map<string, number>()
+    for (const m of this.memories) { const k = `${m.type}|${m.ownerId}|${m.agentIds[0]}`; pairMemories.set(k, (pairMemories.get(k) ?? 0) + 1) }
+    for (const a of this.agents) {
+      for (const otherId of Object.keys(a.relationships)) {
+        const c = Math.max(...['episodic', 'relationship'].flatMap(t => [pairMemories.get(`${t}|${a.id}|${otherId}`) ?? 0, pairMemories.get(`${t}|${otherId}|${a.id}`) ?? 0]))
+        const floor = Math.min(100, 50 + 8 * Math.max(c, 1))
+        a.relationships[otherId] = Math.min(100, Math.max(Math.round(a.relationships[otherId]), floor))
+      }
+    }
     // A save can hold an agent position that is no longer walkable: a
     // hand-edited save, or a save from before a map change moved a
     // building onto that tile. setGoal silently drops the goal when A*
