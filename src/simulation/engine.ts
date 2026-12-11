@@ -1700,6 +1700,28 @@ export class SimEngine {
       if (typeof other !== 'string' || other === m.ownerId || !seenIds.has(other)) return false
       if (m.tick !== ev.tick || m.locationId !== ev.locationId) return false
       if ((ev.agentId === m.ownerId) === (ev.agentId === other)) return false
+      // The event's message names its pair, and tryPair writes the
+      // memories for exactly that pair — but the check above only
+      // asks that the event's agent is one of the memory's pair,
+      // not that the memory's pair is the event's. A hand-edited
+      // save could re-point Alice's memory at Charlie, whom Alice
+      // holds a genuine relationship with, while sourcing it from
+      // the event "Alice and Bob talked at Central Park…": the row
+      // passed, the summary re-derivation below rewrote it as
+      // "Alice and Charlie talked at Central Park about their
+      // day.", and the Memories view contradicted the Event Log's
+      // record of the same conversation — Charlie also collected
+      // the relevance participant bonus and relationship-floor
+      // credit for a conversation she never had. Require the pair
+      // the message names to be the memory's pair; messageOk has
+      // already validated the template, so the named partner is
+      // the text between the author's name and the location. A
+      // real save is never touched: tryPair builds the message
+      // and both participants' memories from the same two agents.
+      const locName = LOCATIONS.find(l => l.id === ev.locationId)!.name
+      const pre = `${nameById.get(ev.agentId)} and `, suf = ` talked at ${locName} about their day.`
+      const namedOther = ev.message.slice(pre.length, ev.message.length - suf.length)
+      if (namedOther !== nameById.get(ev.agentId === m.ownerId ? other : m.ownerId)) return false
       const owner = this.agents.find(a => a.id === m.ownerId)
       return !!owner && owner.relationships[other] !== undefined
     }
