@@ -1592,11 +1592,20 @@ export class SimEngine {
     // scores importance * 10 - age * 0.2, so a forged importance of
     // 1,000,000 topped relevance permanently (10,000,000 points decays
     // by 0.2 a tick — still first after 8,000 ticks) and a negative
-    // one buried its memory forever. Clamp importance to [0, 10] and
-    // valence to [-1, 1] the way the timers above are clamped, so a
-    // forged score decays like a live one instead of hijacking the
-    // agent's most relevant memory. A real save is never touched:
-    // its scores already sit inside those bounds.
+    // one buried its memory forever. The scores were clamped to
+    // [0, 10] / [-1, 1] so a forged score decays like a live one,
+    // but the clamp still left scores tryPair cannot produce: an
+    // episodic memory at importance 0 stayed buried under every
+    // real memory, a relationship memory at importance 10 outranked
+    // the episodic memory of a newer conversation, fractional
+    // scores showed verbatim in the Memories view ("importance
+    // 3.5"), and valence -1 sat on a memory whose summary says the
+    // relationship improved. The scores are derived fields like the
+    // tags and summary re-derived below — tryPair writes 7 for an
+    // episodic memory, 5 for a relationship one, valence 1 for
+    // both — so they are re-derived per type instead of clamped. A
+    // real save is never touched: its scores already are those
+    // values.
     const dedupeById = (rows: any[]) => { const seen = new Set<string>(); return rows.filter(r => !seen.has(r.id) && (seen.add(r.id), true)) }
     // History order is a live invariant too, and every consumer
     // assumes it: log() and addMemory() unshift, so both arrays are
@@ -1725,7 +1734,7 @@ export class SimEngine {
       const owner = this.agents.find(a => a.id === m.ownerId)
       return !!owner && owner.relationships[other] !== undefined
     }
-    this.memories = dedupeByContent(dedupeById(newestFirst((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick && coherentMemory(m)))), (m: any) => `${m.ownerId}|${m.type}|${m.sourceEventId}`).slice(0, 1000).map((m: any) => { m.importance = Math.max(0, Math.min(10, m.importance)); m.valence = Math.max(-1, Math.min(1, m.valence)); m.tags = m.type === 'relationship' ? ['relationship'] : ['social', m.locationId]; const locName = LOCATIONS.find(l => l.id === m.locationId)!.name; if (m.type === 'relationship') m.summary = `Relationship with ${nameById.get(m.agentIds[0])} improved after talking at ${locName}.`; else { const firstId = eventById.get(m.sourceEventId).agentId; m.summary = `${nameById.get(firstId)} and ${nameById.get(firstId === m.ownerId ? m.agentIds[0] : m.ownerId)} talked at ${locName} about their day.` } return m })
+    this.memories = dedupeByContent(dedupeById(newestFirst((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick && coherentMemory(m)))), (m: any) => `${m.ownerId}|${m.type}|${m.sourceEventId}`).slice(0, 1000).map((m: any) => { m.importance = m.type === 'relationship' ? 5 : 7; m.valence = 1; m.tags = m.type === 'relationship' ? ['relationship'] : ['social', m.locationId]; const locName = LOCATIONS.find(l => l.id === m.locationId)!.name; if (m.type === 'relationship') m.summary = `Relationship with ${nameById.get(m.agentIds[0])} improved after talking at ${locName}.`; else { const firstId = eventById.get(m.sourceEventId).agentId; m.summary = `${nameById.get(firstId)} and ${nameById.get(firstId === m.ownerId ? m.agentIds[0] : m.ownerId)} talked at ${locName} about their day.` } return m })
     const referencedEvents = new Set(this.memories.map(m => m.sourceEventId))
     this.events = survivingEvents.filter((ev: any, i: number) => i < 500 || referencedEvents.has(ev.id))
     this.tick = s.tick; this.simMinutes = s.simMinutes

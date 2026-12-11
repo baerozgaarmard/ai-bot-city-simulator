@@ -16,7 +16,7 @@ const drive = (e: SimEngine, minutes: number) => {
 const timeForTick = (tick: number) => { const m = 480 + tick; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
 const pairUp = (snap: any) => { const [a, b] = snap.agents; a.relationships[b.id] = 58; b.relationships[a.id] = 58 }
 const summary = (snap: any) => `${snap.agents[0].name} and ${snap.agents[1].name} talked at Central Park about their day.`
-const mem = (snap: any, over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: snap.agents[0].id, type: 'episodic', tick: snap.tick, agentIds: [snap.agents[1].id], locationId: 'park', summary: summary(snap), importance: 5, valence: 1, sourceEventId: 'ev-x', tags: ['social', 'park'], ...over })
+const mem = (snap: any, over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: snap.agents[0].id, type: 'episodic', tick: snap.tick, agentIds: [snap.agents[1].id], locationId: 'park', summary: summary(snap), importance: 7, valence: 1, sourceEventId: 'ev-x', tags: ['social', 'park'], ...over })
 const ev = (snap: any, over: Record<string, unknown>) => ({ id: 'ev-x', tick: snap.tick, time: timeForTick(snap.tick), category: 'SOCIAL', agentId: snap.agents[0].id, agentName: snap.agents[0].name, locationId: 'park', message: summary(snap), ...over })
 
 // restore() dropped malformed history rows (null entries) but trusted
@@ -36,19 +36,21 @@ describe('restore() normalizes history to the live bounds', () => {
     const snap: any = src.snapshot()
     const owner = snap.agents[0].id
     pairUp(snap)
-    // ev-real sits a tick earlier than the ev-dup flood: restore()
+    // The ev-dup flood sits a tick earlier than ev-real: restore()
     // also dedupes content-identical rows, and this test exercises
     // the id/count bounds, so the real row must be content-distinct
-    // from the duplicates to survive as its own history.
+    // from the duplicates to survive as its own history — and the
+    // newest, so it tops relevance on recency at the genuine
+    // episodic importance both rows carry.
     snap.memories = [
       mem(snap, { id: 'mem-future', ownerId: owner, tick: 999999, importance: 1 }),
       mem(snap, { id: 'mem-orphan', ownerId: 'agent-ghost', tick: snap.tick }),
-      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick - 1, importance: 10, sourceEventId: 'ev-real' }),
-      ...Array.from({ length: 3000 }, () => mem(snap, { id: 'mem-dup', ownerId: owner, tick: snap.tick, sourceEventId: 'ev-dup' })),
+      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, sourceEventId: 'ev-real' }),
+      ...Array.from({ length: 3000 }, () => mem(snap, { id: 'mem-dup', ownerId: owner, tick: snap.tick - 1, sourceEventId: 'ev-dup' })),
     ]
     snap.events = [
-      ...Array.from({ length: 5000 }, () => ev(snap, { id: 'ev-dup', tick: snap.tick })),
-      ev(snap, { id: 'ev-real', tick: snap.tick - 1 }),
+      ...Array.from({ length: 5000 }, () => ev(snap, { id: 'ev-dup', tick: snap.tick - 1 })),
+      ev(snap, { id: 'ev-real', tick: snap.tick }),
     ]
     const e = new SimEngine(7)
     expect(() => e.restore(snap)).not.toThrow()

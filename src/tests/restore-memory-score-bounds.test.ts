@@ -16,7 +16,7 @@ const drive = (e: SimEngine, minutes: number) => {
 const timeForTick = (tick: number) => { const m = 480 + tick; return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
 const pairUp = (snap: any) => { const [a, b] = snap.agents; a.relationships[b.id] = 58; b.relationships[a.id] = 58 }
 const summary = (snap: any) => `${snap.agents[0].name} and ${snap.agents[1].name} talked at Central Park about their day.`
-const mem = (snap: any, over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: snap.agents[0].id, type: 'episodic', tick: snap.tick, agentIds: [snap.agents[1].id], locationId: 'park', summary: summary(snap), importance: 5, valence: 1, sourceEventId: 'ev-x', tags: ['social', 'park'], ...over })
+const mem = (snap: any, over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: snap.agents[0].id, type: 'episodic', tick: snap.tick, agentIds: [snap.agents[1].id], locationId: 'park', summary: summary(snap), importance: 7, valence: 1, sourceEventId: 'ev-x', tags: ['social', 'park'], ...over })
 // Each forged memory needs its own source event at its own tick:
 // restore() drops memories whose source event does not survive or
 // does not agree with the memory, and these tests need the rows
@@ -47,7 +47,7 @@ describe('restore() bounds memory scoring fields', () => {
     snap.memories = [
       mem(snap, { id: 'mem-hijack', ownerId: owner, tick: 0, importance: 1_000_000, sourceEventId: 'ev-hijack' }),
       mem(snap, { id: 'mem-buried', ownerId: owner, tick: snap.tick - 1, importance: -1000, sourceEventId: 'ev-buried' }),
-      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, importance: 10, sourceEventId: 'ev-real' }),
+      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, importance: 7, sourceEventId: 'ev-real' }),
     ]
     withSourceEvent(snap, 'ev-hijack', 0)
     withSourceEvent(snap, 'ev-buried', snap.tick - 1)
@@ -55,12 +55,13 @@ describe('restore() bounds memory scoring fields', () => {
     const e = new SimEngine(7)
     e.restore(snap)
     const byId = new Map(e.memories.map(m => [m.id, m]))
-    expect(byId.get('mem-hijack')!.importance).toBeLessThanOrEqual(10)
-    expect(byId.get('mem-buried')!.importance).toBeGreaterThanOrEqual(0)
-    expect(byId.get('mem-real')!.importance).toBe(10)
+    // The forged scores load as the episodic value tryPair writes.
+    expect(byId.get('mem-hijack')!.importance).toBe(7)
+    expect(byId.get('mem-buried')!.importance).toBe(7)
+    expect(byId.get('mem-real')!.importance).toBe(7)
     // The real recent memory wins now, and the forged one still does
-    // not top relevance after the sim runs on: a bounded importance
-    // decays like every live memory.
+    // not top relevance after the sim runs on: the re-derived
+    // importance decays like every live memory.
     expect(e.relevantMemories(owner)[0].id).toBe('mem-real')
     drive(e, 2000)
     expect(e.relevantMemories(owner)[0].id).not.toBe('mem-hijack')
@@ -88,7 +89,7 @@ describe('restore() bounds memory scoring fields', () => {
     const byId = new Map(e.memories.map(m => [m.id, m]))
     expect(byId.has('mem-str-valence')).toBe(false)
     expect(byId.has('mem-no-valence')).toBe(false)
-    expect(byId.get('mem-big-valence')!.valence).toBeLessThanOrEqual(1)
+    expect(byId.get('mem-big-valence')!.valence).toBe(1)
     expect(byId.get('mem-real')!.valence).toBe(1)
     for (const m of e.memories) {
       expect(Number.isFinite(m.importance)).toBe(true)
