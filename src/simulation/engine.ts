@@ -1686,7 +1686,37 @@ export class SimEngine {
     this.memories = dedupeByContent(dedupeById((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick && coherentMemory(m))), (m: any) => `${m.ownerId}|${m.type}|${m.sourceEventId}`).slice(0, 1000).map((m: any) => { m.importance = Math.max(0, Math.min(10, m.importance)); m.valence = Math.max(-1, Math.min(1, m.valence)); m.tags = m.type === 'relationship' ? ['relationship'] : ['social', m.locationId]; const locName = LOCATIONS.find(l => l.id === m.locationId)!.name; if (m.type === 'relationship') m.summary = `Relationship with ${nameById.get(m.agentIds[0])} improved after talking at ${locName}.`; else { const firstId = eventById.get(m.sourceEventId).agentId; m.summary = `${nameById.get(firstId)} and ${nameById.get(firstId === m.ownerId ? m.agentIds[0] : m.ownerId)} talked at ${locName} about their day.` } return m })
     const referencedEvents = new Set(this.memories.map(m => m.sourceEventId))
     this.events = survivingEvents.filter((ev: any, i: number) => i < 500 || referencedEvents.has(ev.id))
-    this.tick = s.tick; this.simMinutes = s.simMinutes; this.completed = s.completed; this.interactions = s.interactions
+    this.tick = s.tick; this.simMinutes = s.simMinutes
+    // The completed/interactions counters are bounded by the timeline
+    // and the history that survives above, but they were assigned
+    // verbatim. complete() runs at most once per agent per decision
+    // tick — an exhaustion or conversation-release completion sets a
+    // cooldown, so the decision branch cannot complete the same agent
+    // again that tick, and the movement phase never completes — so a
+    // world of n agents at tick t holds at most n * t completions.
+    // tryPair pairs disjoint agents (both sides become Conversing
+    // with conv entries, so neither can pair again that tick), so
+    // interactions are at most floor(n / 2) * t. The other direction
+    // is just as fixed: every completion logs exactly one GOAL event
+    // and every interaction exactly one SOCIAL event, and the
+    // surviving history is a subset of what was logged, so neither
+    // counter can sit below its surviving event count. A hand-edited
+    // save broke both directions at once and loaded: completed and
+    // interactions of 999999 at tick 300 (bounds 7,200 and 3,600 for
+    // 24 agents) showed in the Metrics panel as fact, and a save
+    // zeroing both counters loaded with 97 GOAL events in its Event
+    // Log against "Completed: 0" — counters contradicting the
+    // history on the same screen, persisting across every later
+    // save. Clamp both counters into their bounds the way the
+    // timers and stat ranges above are clamped (the upper bound
+    // never drops below the surviving history count, so the
+    // counters always agree with the log). A real save is never
+    // touched: a 20k-minute chaos probe on three seeds (adds,
+    // resets, pauses and round-trips included) held every bound.
+    const goalEvents = this.events.filter(ev => ev.category === 'GOAL').length
+    const socialEvents = this.events.filter(ev => ev.category === 'SOCIAL').length
+    this.completed = Math.min(Math.max(s.completed, goalEvents), Math.max(this.agents.length * s.tick, goalEvents))
+    this.interactions = Math.min(Math.max(s.interactions, socialEvents), Math.max(Math.floor(this.agents.length / 2) * s.tick, socialEvents))
     // A save can hold an agent position that is no longer walkable: a
     // hand-edited save, or a save from before a map change moved a
     // building onto that tile. setGoal silently drops the goal when A*
