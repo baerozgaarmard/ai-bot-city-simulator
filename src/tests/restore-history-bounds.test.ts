@@ -88,8 +88,12 @@ describe('restore() normalizes history to the live bounds', () => {
     const e = new SimEngine(7)
     e.restore(snap)
     expect(e.events.some(x => x.id === 'ev-old')).toBe(true)
-    // Unreferenced events past the newest 500 are dropped.
-    expect(e.events.some(x => x.id === 'ev-599')).toBe(false)
+    // Unreferenced events past the newest 500 are dropped: ev-599
+    // carries the newest tick (25) and survives, ev-0 an oldest one
+    // (tick 1) and does not — retention follows tick order, not the
+    // ascending array order this fixture builds.
+    expect(e.events.some(x => x.id === 'ev-599')).toBe(true)
+    expect(e.events.some(x => x.id === 'ev-0')).toBe(false)
     expect(e.events.length).toBe(501)
   })
 
