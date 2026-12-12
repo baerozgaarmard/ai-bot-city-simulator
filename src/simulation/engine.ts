@@ -1716,7 +1716,40 @@ export class SimEngine {
       if (keys.some(k => socialSeen.has(k))) continue
       keys.forEach(k => socialSeen.add(k)); keptSocial.add(ev.id)
     }
-    const survivingEvents = dedupedEvents.filter((ev: any) => ev.category !== 'SOCIAL' || keptSocial.has(ev.id)).map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; return ev })
+    const afterSocial = dedupedEvents.filter((ev: any) => ev.category !== 'SOCIAL' || keptSocial.has(ev.id))
+    // The categories one agent holds in one tick are fixed too, not
+    // just the count per category: arrive() sets a window of at
+    // least 15 minutes, complete() a cooldown, a conversation runs
+    // 10 minutes, and a join is followed by a decision tick before
+    // the agent can arrive, complete or talk — so live operation
+    // only ever writes a single category for an agent in a tick,
+    // or MOVEMENT+SOCIAL when an arrival pairs (a 20k-minute probe
+    // on five seeds, adds, resets, pauses and clears included, held
+    // exactly those sets; SOCIAL counting both participants). The
+    // dedupes above keyed each category separately, so a
+    // hand-edited save issuing one agent a GOAL and a MOVEMENT row
+    // at each of 60 ticks loaded both rows every tick — 60 forged
+    // completions inflating Completed against a saved 0 — and a
+    // GOAL beside the conversation that same minute, or arrivals
+    // and completions in the minute the agent joined, loaded the
+    // same way. Drop the row whose loss costs least: a GOAL goes
+    // against any same-tick MOVEMENT, SOCIAL or SYSTEM (the saved
+    // completed count still stands if the GOAL was genuine), a
+    // MOVEMENT goes against a join, and a join goes against a
+    // conversation (a pruned or cleared join is a legitimate
+    // shape, while dropping the SOCIAL row would orphan its
+    // memory quartet). A real save is never touched: its rows
+    // already hold only the live sets.
+    const tickKey = (ev: any) => `${ev.agentId}|${ev.tick}`
+    const movementKeys = new Set(afterSocial.filter((ev: any) => ev.category === 'MOVEMENT').map(tickKey))
+    const systemKeys = new Set(afterSocial.filter((ev: any) => ev.category === 'SYSTEM').map(tickKey))
+    const survivingEvents = afterSocial.filter((ev: any) => {
+      const k = tickKey(ev)
+      if (ev.category === 'GOAL') return !movementKeys.has(k) && !systemKeys.has(k) && !socialSeen.has(k)
+      if (ev.category === 'SYSTEM') return !socialSeen.has(k)
+      if (ev.category === 'MOVEMENT') return socialSeen.has(k) || !systemKeys.has(k)
+      return true
+    }).map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; return ev })
     // Existence of the source event is not the whole link either.
     // tryPair is the only memory writer, and it writes each memory
     // in the same call that logs its SOCIAL event: the memory's

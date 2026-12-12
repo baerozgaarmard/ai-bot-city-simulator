@@ -78,15 +78,18 @@ describe('restore() keeps at most one event per agent per tick', () => {
     }
     expect(Math.max(...perTick.values())).toBe(1)
     // At most one forged row per tick survives, so genuine history
-    // is no longer crowded out of retention wholesale.
-    expect(e.events.filter(ev => ev.id.startsWith('forge-goal'))).toHaveLength(60)
+    // is no longer crowded out of retention wholesale. The forged
+    // GOAL rows share their ticks with the forged MOVEMENT rows,
+    // and one agent never holds both categories in a tick (see
+    // restore-same-tick-categories), so the GOAL rows all go.
+    expect(e.events.filter(ev => ev.id.startsWith('forge-goal'))).toHaveLength(0)
     expect(e.events.filter(ev => ev.id.startsWith('forge-move'))).toHaveLength(60)
     expect(e.events.filter(ev => ev.category === 'GOAL' && !ev.id.startsWith('forge')).length).toBeGreaterThan(0)
     expect(e.completed).toBe(e.events.filter(ev => ev.category === 'GOAL').length)
     // No resurrection through a re-save.
     const e2 = new SimEngine(9)
     e2.restore(e.snapshot())
-    expect(e2.events.filter(ev => ev.id.startsWith('forge-goal'))).toHaveLength(60)
+    expect(e2.events.filter(ev => ev.id.startsWith('forge-goal'))).toHaveLength(0)
     expect(e2.completed).toBe(e.completed)
   })
 
