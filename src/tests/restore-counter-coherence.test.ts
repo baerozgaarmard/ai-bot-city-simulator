@@ -34,7 +34,10 @@ describe('restore() keeps completed/interactions coherent with the timeline and 
     const e = new SimEngine(7)
     e.restore(snap)
     expect(e.completed).toBe(snap.agents.length * snap.tick)
-    expect(e.interactions).toBe(Math.floor(snap.agents.length / 2) * snap.tick)
+    // Interactions take the exact surviving SOCIAL count while the
+    // memory history is complete (see restore-interactions-exact),
+    // which at tick 300 is still zero — tighter than the tick bound.
+    expect(e.interactions).toBe(snap.events.filter((ev: any) => ev.category === 'SOCIAL').length)
   })
 
   it('counters forged below the surviving history are raised to it', () => {

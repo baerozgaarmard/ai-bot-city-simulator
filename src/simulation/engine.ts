@@ -1767,7 +1767,31 @@ export class SimEngine {
     const goalEvents = this.events.filter(ev => ev.category === 'GOAL').length
     const socialEvents = this.events.filter(ev => ev.category === 'SOCIAL').length
     this.completed = Math.min(Math.max(s.completed, goalEvents), Math.max(this.agents.length * s.tick, goalEvents))
-    this.interactions = Math.min(Math.max(s.interactions, socialEvents), Math.max(Math.floor(this.agents.length / 2) * s.tick, socialEvents))
+    // Interactions are exact, not just bounded, while the memory
+    // history is complete. tryPair is the only writer of both the
+    // counter and the memories: each conversation increments
+    // interactions once, logs exactly one SOCIAL event, and writes
+    // four memories linking to it — and log(), clearEvents() and
+    // snapshot() all spare referenced events, so while fewer than
+    // 1000 memories survive (the cap never pruned one) every
+    // conversation's SOCIAL event survives with them and the
+    // surviving SOCIAL count IS the interaction count. The bounds
+    // clamp alone still let a hand-edited save load interactions
+    // 100 beside zero memories and zero SOCIAL events at tick 500
+    // (well inside the 6,000 tick bound), showing "Interactions:
+    // 100" in the Metrics panel for a city where nobody had ever
+    // talked, persisting across every later save. Take the exact
+    // count when the history is complete, the way the relationship
+    // repair below takes the exact score; at the 1000-memory cap
+    // pruned conversations are uncountable, so the bounds clamp
+    // stands. Completed gets no exact value: GOAL events are
+    // referenced by nothing, so clearEvents() and the retention
+    // caps drop them from a genuine save. A real save is never
+    // touched: its interactions already equal its SOCIAL count
+    // while its history is complete (0 violations on three seeds
+    // in a 30k-minute probe, clearEvents included).
+    const historyComplete = this.memories.length < 1000
+    this.interactions = historyComplete ? socialEvents : Math.min(Math.max(s.interactions, socialEvents), Math.max(Math.floor(this.agents.length / 2) * s.tick, socialEvents))
     // Relationship scores are bounded by the surviving history the
     // same way the counters are. tryPair is the only writer: each
     // conversation adds +8 from the 50 default, capped at 100, to
@@ -1816,7 +1840,6 @@ export class SimEngine {
     // exact value (0 violations on three seeds in a probe).
     const pairMemories = new Map<string, number>()
     for (const m of this.memories) { const k = `${m.type}|${m.ownerId}|${m.agentIds[0]}`; pairMemories.set(k, (pairMemories.get(k) ?? 0) + 1) }
-    const historyComplete = this.memories.length < 1000
     for (const a of this.agents) {
       for (const otherId of Object.keys(a.relationships)) {
         const c = Math.max(...['episodic', 'relationship'].flatMap(t => [pairMemories.get(`${t}|${a.id}|${otherId}`) ?? 0, pairMemories.get(`${t}|${otherId}|${a.id}`) ?? 0]))
