@@ -25,18 +25,21 @@ const drive = (e: SimEngine, minutes: number) => {
 describe('restore() drops relationship entries live operation cannot produce', () => {
   it('drops ghost and self entries, keeps a real mirrored pair', () => {
     const src = new SimEngine(42)
+    drive(src, 1500)
     const snap: any = src.snapshot()
-    const a0 = snap.agents[0]
-    const a1 = snap.agents[1]
-    // 58 is the score the entry alone proves (one talk); score
-    // values against history are pinned in
+    // A real pair, backed by its conversation memories: a mirrored
+    // entry with no history behind it is dropped while the history
+    // is complete (restore-relationship-no-history.test.ts), and
+    // score values against history are pinned in
     // restore-relationship-score-lattice.test.ts.
-    a0.relationships = { 'ghost-agent-999': 90, [a0.id]: 88, [a1.id]: 58 }
-    a1.relationships = { [a0.id]: 58 }
+    const a0 = snap.agents.find((a: any) => Object.keys(a.relationships).length > 0)
+    const a1 = snap.agents.find((a: any) => a.id === Object.keys(a0.relationships)[0])
+    const score = a0.relationships[a1.id]
+    a0.relationships = { 'ghost-agent-999': 90, [a0.id]: 88, [a1.id]: score }
     const e = new SimEngine(7)
     e.restore(snap)
-    expect(e.agents[0].relationships).toEqual({ [a1.id]: 58 })
-    expect(e.agents[1].relationships).toEqual({ [a0.id]: 58 })
+    expect(e.agents.find(a => a.id === a0.id)!.relationships).toEqual({ [a1.id]: score })
+    expect(e.agents.find(a => a.id === a1.id)!.relationships[a0.id]).toBe(score)
   })
 
   it('drops a one-sided entry so neither inspector contradicts the other', () => {

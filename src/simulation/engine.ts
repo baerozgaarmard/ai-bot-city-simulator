@@ -1848,6 +1848,20 @@ export class SimEngine {
     // is never touched: a 30k-minute probe on two seeds at the
     // 1000-memory cap held the floor for all 414/420 entries,
     // including 128/120 whose memories had all been pruned.
+    // An entry with no surviving memories at all is the same class
+    // while the history is complete: tryPair writes the entry and
+    // the conversation's four memories in the same call, so below
+    // the cap — where nothing was ever pruned — a live entry always
+    // has memories behind it. The max(c, 1) floor treated the entry
+    // alone as proof of one talk, so a hand-edited save loaded a
+    // mirrored 58 between agents who had never talked, beside zero
+    // memories and an interactions count of 0, and stripping a
+    // pair's only conversation of its memories left the orphaned
+    // 58 behind after the quartet repair dropped the conversation
+    // whole. Drop a history-less entry while the history is
+    // complete; at the cap pruning legitimately leaves entries
+    // whose memories are gone (the floor above keeps those), and a
+    // real save below the cap is never touched.
     // The floor and the rounding still left scores tryPair cannot
     // produce: min(100, 50 + 8 * C) only ever takes the values 58,
     // 66, 74, 82, 90, 98 and 100, but a mirrored 59 beside one
@@ -1873,6 +1887,7 @@ export class SimEngine {
     for (const a of this.agents) {
       for (const otherId of Object.keys(a.relationships)) {
         const c = Math.max(...['episodic', 'relationship'].flatMap(t => [pairMemories.get(`${t}|${a.id}|${otherId}`) ?? 0, pairMemories.get(`${t}|${otherId}|${a.id}`) ?? 0]))
+        if (historyComplete && c === 0) { delete a.relationships[otherId]; continue }
         const proven = Math.max(c, 1)
         if (historyComplete) { a.relationships[otherId] = Math.min(100, 50 + 8 * proven); continue }
         const v = a.relationships[otherId]

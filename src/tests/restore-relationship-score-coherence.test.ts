@@ -67,22 +67,27 @@ describe('restore() keeps relationship scores coherent with the surviving histor
 
   it('an entry whose memories were pruned still cannot sit below 58', () => {
     const src = new SimEngine(42)
-    drive(src, 3000)
+    drive(src, 20000)
     const snap: any = src.snapshot()
-    const owner = snap.agents.find((a: any) => Object.keys(a.relationships).length > 0)
-    const otherId = Object.keys(owner.relationships)[0]
+    expect(snap.memories.length).toBe(1000)
+    // A pair the 1000-memory cap has pruned every memory of: the
+    // entry survives at the cap (below it, a history-less entry is
+    // dropped — restore-relationship-no-history.test.ts), but a
+    // forged score live operation cannot produce still rises to
+    // 58, the value the first conversation already set.
+    let owner: any, otherId = ''
+    for (const a of snap.agents) for (const id of Object.keys(a.relationships)) {
+      if (pairCount(snap.memories, a.id, id) === 0) { owner = a; otherId = id }
+    }
+    expect(owner).toBeDefined()
     const other = snap.agents.find((a: any) => a.id === otherId)
-    // Drop the pair's memories (as the 1000-cap eventually does) and
-    // forge a score live operation cannot produce: the first
-    // conversation already sets 58.
-    snap.memories = snap.memories.filter((m: any) => !((m.ownerId === owner.id && m.agentIds[0] === otherId) || (m.ownerId === otherId && m.agentIds[0] === owner.id)))
     owner.relationships[otherId] = 51
     other.relationships[owner.id] = 51
     const e = new SimEngine(7)
     e.restore(JSON.parse(JSON.stringify(snap)))
     expect(e.agents.find(a => a.id === owner.id)!.relationships[otherId]).toBe(58)
     expect(e.agents.find(a => a.id === otherId)!.relationships[owner.id]).toBe(58)
-  })
+  }, 120000)
 
   it('a fractional mirrored score is rounded to a whole live score', () => {
     const src = new SimEngine(42)
