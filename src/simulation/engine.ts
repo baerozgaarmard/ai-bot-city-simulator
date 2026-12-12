@@ -1664,6 +1664,33 @@ export class SimEngine {
     // cleared simply holds none. A real save is never touched: its
     // agents hold at most one each.
     const referencedEventIds = new Set((Array.isArray(s.memories) ? s.memories : []).map((m: any) => m?.sourceEventId))
+    // The per-tick half of the same invariant is stronger than the
+    // content key: an agent arrives, completes a goal or starts one
+    // conversation at most once per tick (arrive() sets a window of
+    // at least 15 minutes, complete() a cooldown, a conversation
+    // runs 10 minutes before either participant can talk again), so
+    // no agent holds two GOAL or two MOVEMENT rows at one tick
+    // however their locations and messages differ, and no agent is
+    // a participant in two SOCIAL rows at one tick. The content key
+    // collapsed only copies sharing location and message, so a
+    // hand-edited save issuing one agent all 9 goal/location pairs
+    // as GOAL and MOVEMENT rows at each of 60 ticks loaded 249 GOAL
+    // and 250 MOVEMENT rows for her — crowding every genuine GOAL
+    // row out of the retention cut and inflating Completed to 249
+    // against a saved 0 — and 23 SOCIAL rows naming her against
+    // every other agent at one tick, each with its memory quartet,
+    // loaded whole: 23 interactions, 92 memories and 23
+    // relationships from a single minute, persisting across every
+    // later save. Key GOAL and MOVEMENT rows by category, agent
+    // and tick in the dedupe below, and drop a SOCIAL row whose
+    // either participant already holds a conversation that tick —
+    // before memories are filtered, so a dropped conversation's
+    // quartet and history-less relationship entry go with it.
+    // Memory-referenced SOCIAL rows claim their participants first,
+    // the same preference the content dedupe gives them, so an
+    // unreferenced re-issue cannot displace the conversation the
+    // memories link to. A real save is never touched: its rows
+    // already obey both rules, disjoint pairs included.
     // A memory's sourceEventId must name an event that survives the
     // filters above. Live operation maintains that link everywhere —
     // tryPair links each memory to the event log() just created, and
@@ -1678,7 +1705,18 @@ export class SimEngine {
     // source event nobody can inspect. Drop them with the other
     // rows live operation cannot produce. A real save is never
     // touched: snapshot() writes every referenced event, well-formed.
-    const survivingEvents = dedupeByContent(dedupeById(newestFirst(Array.isArray(s.events) ? s.events.filter(okEvent) : [])), (ev: any) => ev.category === 'SYSTEM' ? `SYSTEM|${ev.agentId}` : `${ev.category}|${ev.agentId}|${ev.locationId}|${ev.tick}|${ev.message}`, (ev: any) => referencedEventIds.has(ev.id)).map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; return ev })
+    const dedupedEvents = dedupeByContent(dedupeById(newestFirst(Array.isArray(s.events) ? s.events.filter(okEvent) : [])), (ev: any) => ev.category === 'SYSTEM' ? `SYSTEM|${ev.agentId}` : ev.category === 'SOCIAL' ? `${ev.category}|${ev.agentId}|${ev.locationId}|${ev.tick}|${ev.message}` : `${ev.category}|${ev.agentId}|${ev.tick}`, (ev: any) => referencedEventIds.has(ev.id))
+    const idByName = new Map(this.agents.map(a => [a.name, a.id]))
+    const socialSeen = new Set<string>(); const keptSocial = new Set<string>()
+    const socialRows = dedupedEvents.filter((ev: any) => ev.category === 'SOCIAL')
+    for (const ev of [...socialRows.filter((ev: any) => referencedEventIds.has(ev.id)), ...socialRows.filter((ev: any) => !referencedEventIds.has(ev.id))]) {
+      const locName = LOCATIONS.find(l => l.id === ev.locationId)!.name
+      const otherName = ev.message.slice(`${nameById.get(ev.agentId)} and `.length, ev.message.length - ` talked at ${locName} about their day.`.length)
+      const keys = [`${ev.agentId}|${ev.tick}`, `${idByName.get(otherName)}|${ev.tick}`]
+      if (keys.some(k => socialSeen.has(k))) continue
+      keys.forEach(k => socialSeen.add(k)); keptSocial.add(ev.id)
+    }
+    const survivingEvents = dedupedEvents.filter((ev: any) => ev.category !== 'SOCIAL' || keptSocial.has(ev.id)).map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; return ev })
     // Existence of the source event is not the whole link either.
     // tryPair is the only memory writer, and it writes each memory
     // in the same call that logs its SOCIAL event: the memory's
