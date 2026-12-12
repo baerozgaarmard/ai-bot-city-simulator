@@ -1650,6 +1650,19 @@ export class SimEngine {
     // same link log()'s retention rule spares referenced events
     // for. Prefer a referenced copy, else keep the first.
     const dedupeByContent = (rows: any[], key: (r: any) => string, prefer?: (r: any) => boolean) => { const kept = new Map<string, any>(); const out: any[] = []; for (const r of rows) { const k = key(r); const prev = kept.get(k); if (!prev) { kept.set(k, r); out.push(r) } else if (prefer && prefer(r) && !prefer(prev)) { out[out.indexOf(prev)] = r; kept.set(k, r) } } return out }
+    // A SYSTEM event is stronger than content-unique: addAgent is its
+    // only writer and an agent joins exactly once, so no agent ever
+    // holds two SYSTEM rows, however their ticks and locations differ
+    // (a content key collapses only copies sharing both). A
+    // hand-edited save re-issuing one agent's join at 600 distinct
+    // ticks loaded 295 of them — the retention cut kept the newest
+    // 500 rows, most of them forged joins crowding genuine history
+    // out — and the Event Log showed the agent joining hundreds of
+    // times, persisting across every later save. Key SYSTEM rows by
+    // agent alone in the dedupe below, keeping the newest copy like
+    // every other deduped row; a save whose join was pruned or
+    // cleared simply holds none. A real save is never touched: its
+    // agents hold at most one each.
     const referencedEventIds = new Set((Array.isArray(s.memories) ? s.memories : []).map((m: any) => m?.sourceEventId))
     // A memory's sourceEventId must name an event that survives the
     // filters above. Live operation maintains that link everywhere —
@@ -1665,7 +1678,7 @@ export class SimEngine {
     // source event nobody can inspect. Drop them with the other
     // rows live operation cannot produce. A real save is never
     // touched: snapshot() writes every referenced event, well-formed.
-    const survivingEvents = dedupeByContent(dedupeById(newestFirst(Array.isArray(s.events) ? s.events.filter(okEvent) : [])), (ev: any) => `${ev.category}|${ev.agentId}|${ev.locationId}|${ev.tick}|${ev.message}`, (ev: any) => referencedEventIds.has(ev.id)).map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; return ev })
+    const survivingEvents = dedupeByContent(dedupeById(newestFirst(Array.isArray(s.events) ? s.events.filter(okEvent) : [])), (ev: any) => ev.category === 'SYSTEM' ? `SYSTEM|${ev.agentId}` : `${ev.category}|${ev.agentId}|${ev.locationId}|${ev.tick}|${ev.message}`, (ev: any) => referencedEventIds.has(ev.id)).map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; return ev })
     // Existence of the source event is not the whole link either.
     // tryPair is the only memory writer, and it writes each memory
     // in the same call that logs its SOCIAL event: the memory's
