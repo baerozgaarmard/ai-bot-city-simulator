@@ -64,9 +64,12 @@ describe('restore() requires a memory pair to match its source event pair', () =
     const { victim, owner, third } = fixture(base)
     const e = load(base, s => { s.memories.find((m: any) => m.id === victim.id).agentIds = [third.id] })
     expect(e.memories.some(m => m.id === victim.id)).toBe(false)
-    // The source event itself is a genuine SOCIAL row and stays:
-    // a conversation whose memories were pruned is live state.
-    expect(e.events.some(ev => ev.id === victim.sourceEventId)).toBe(true)
+    // Below the memory cap the quartet must be whole, so dropping
+    // the forged row drops its conversation entire (see
+    // restore-conversation-quartet): a SOCIAL event whose memories
+    // were pruned is live state only at the cap.
+    expect(e.events.some(ev => ev.id === victim.sourceEventId)).toBe(false)
+    expect(e.memories.some(m => m.sourceEventId === victim.sourceEventId)).toBe(false)
     // No relevance hijack and no fabricated summary for the pair.
     expect(e.relevantMemories(owner.id, third.id).some(m => m.id === victim.id)).toBe(false)
     expect(e.memories.some(m => m.ownerId === owner.id && m.sourceEventId === victim.sourceEventId && m.agentIds[0] === third.id)).toBe(false)

@@ -1737,6 +1737,36 @@ export class SimEngine {
     this.memories = dedupeByContent(dedupeById(newestFirst((Array.isArray(s.memories) ? s.memories.filter(okMemory) : []).filter((m: any) => seenIds.has(m.ownerId) && Number.isInteger(m.tick) && m.tick >= 0 && m.tick <= s.tick && coherentMemory(m)))), (m: any) => `${m.ownerId}|${m.type}|${m.sourceEventId}`).slice(0, 1000).map((m: any) => { m.importance = m.type === 'relationship' ? 5 : 7; m.valence = 1; m.tags = m.type === 'relationship' ? ['relationship'] : ['social', m.locationId]; const locName = LOCATIONS.find(l => l.id === m.locationId)!.name; if (m.type === 'relationship') m.summary = `Relationship with ${nameById.get(m.agentIds[0])} improved after talking at ${locName}.`; else { const firstId = eventById.get(m.sourceEventId).agentId; m.summary = `${nameById.get(firstId)} and ${nameById.get(firstId === m.ownerId ? m.agentIds[0] : m.ownerId)} talked at ${locName} about their day.` } return m })
     const referencedEvents = new Set(this.memories.map(m => m.sourceEventId))
     this.events = survivingEvents.filter((ev: any, i: number) => i < 500 || referencedEvents.has(ev.id))
+    // A conversation's history is one indivisible quartet: tryPair
+    // writes exactly four memories per SOCIAL event (episodic and
+    // relationship, for each participant) in the call that logs it.
+    // The coherence filter above checks each surviving row against
+    // its event, but never that the quartet is whole — so while the
+    // history is complete (fewer than 1000 memories, so the cap
+    // never pruned one and no memory of a real conversation can be
+    // missing) a hand-edited save that deleted three of the four
+    // loaded the survivor as a one-sided history: one participant
+    // remembered the relationship improving while the other had no
+    // memory of the talk at all, the one-sided shape tryPair's
+    // mutual relationship memories exist to prevent. A SOCIAL event
+    // stripped of all four memories loaded too, and the exact
+    // interactions count below then counted a conversation nobody
+    // remembers. Drop an incomplete conversation whole — its
+    // surviving memories and its event — the way other history live
+    // operation cannot produce is dropped; the counters and
+    // relationship scores below then derive from whole quartets
+    // only. At the 1000-memory cap pruning legitimately leaves
+    // partial quartets and unreferenced SOCIAL events, so nothing
+    // is dropped there. A real save is never touched: below the
+    // cap its quartets are whole by construction (log(),
+    // clearEvents() and snapshot() all spare referenced events),
+    // and at the cap this block does not run.
+    if (this.memories.length < 1000) {
+      const quartetSize = new Map<string, number>()
+      for (const m of this.memories) quartetSize.set(m.sourceEventId, (quartetSize.get(m.sourceEventId) ?? 0) + 1)
+      this.memories = this.memories.filter(m => quartetSize.get(m.sourceEventId) === 4)
+      this.events = this.events.filter(ev => ev.category !== 'SOCIAL' || quartetSize.get(ev.id) === 4)
+    }
     this.tick = s.tick; this.simMinutes = s.simMinutes
     // The completed/interactions counters are bounded by the timeline
     // and the history that survives above, but they were assigned

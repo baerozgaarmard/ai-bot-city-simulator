@@ -17,6 +17,22 @@ const timeForTick = (tick: number) => { const m = 480 + tick; return `${String(M
 const pairUp = (snap: any) => { const [a, b] = snap.agents; a.relationships[b.id] = 58; b.relationships[a.id] = 58 }
 const summary = (snap: any) => `${snap.agents[0].name} and ${snap.agents[1].name} talked at Central Park about their day.`
 const mem = (snap: any, over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: snap.agents[0].id, type: 'episodic', tick: snap.tick, agentIds: [snap.agents[1].id], locationId: 'park', summary: summary(snap), importance: 7, valence: 1, sourceEventId: 'ev-x', tags: ['social', 'park'], ...over })
+
+// The other three rows of the main row's conversation quartet:
+// restore() drops an incomplete conversation whole below the
+// memory cap, so a synthetic row needs its whole quartet alive.
+const quartet = (snap: any, main: any) => {
+  const [a, b] = snap.agents
+  const row = (owner: any, other: any, type: string) => mem(snap, {
+    id: `${main.id}-${owner.id === a.id ? 'a' : 'b'}-${type}`, ownerId: owner.id, type,
+    tick: main.tick, agentIds: [other.id], sourceEventId: main.sourceEventId,
+    ...(type === 'relationship'
+      ? { summary: `Relationship with ${other.name} improved after talking at Central Park.`, importance: 5, tags: ['relationship'] }
+      : {}),
+  })
+  return [main, ...[row(a, b, 'episodic'), row(a, b, 'relationship'), row(b, a, 'episodic'), row(b, a, 'relationship')]
+    .filter(r => !(r.ownerId === main.ownerId && r.type === main.type))]
+}
 // Each forged memory needs its own source event at its own tick:
 // restore() drops memories whose source event does not survive or
 // does not agree with the memory, and these tests need the rows
@@ -45,9 +61,9 @@ describe('restore() bounds memory scoring fields', () => {
     // dedupes content-identical rows, and this test needs all
     // three rows alive to check their scores.
     snap.memories = [
-      mem(snap, { id: 'mem-hijack', ownerId: owner, tick: 0, importance: 1_000_000, sourceEventId: 'ev-hijack' }),
-      mem(snap, { id: 'mem-buried', ownerId: owner, tick: snap.tick - 1, importance: -1000, sourceEventId: 'ev-buried' }),
-      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, importance: 7, sourceEventId: 'ev-real' }),
+      ...quartet(snap, mem(snap, { id: 'mem-hijack', ownerId: owner, tick: 0, importance: 1_000_000, sourceEventId: 'ev-hijack' })),
+      ...quartet(snap, mem(snap, { id: 'mem-buried', ownerId: owner, tick: snap.tick - 1, importance: -1000, sourceEventId: 'ev-buried' })),
+      ...quartet(snap, mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, importance: 7, sourceEventId: 'ev-real' })),
     ]
     withSourceEvent(snap, 'ev-hijack', 0)
     withSourceEvent(snap, 'ev-buried', snap.tick - 1)
@@ -79,8 +95,8 @@ describe('restore() bounds memory scoring fields', () => {
     snap.memories = [
       mem(snap, { id: 'mem-str-valence', ownerId: owner, tick: snap.tick, valence: 'x' }),
       mem(snap, { id: 'mem-no-valence', ownerId: owner, tick: snap.tick, valence: undefined }),
-      mem(snap, { id: 'mem-big-valence', ownerId: owner, tick: snap.tick, valence: 999 }),
-      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick - 1, valence: 1, sourceEventId: 'ev-real' }),
+      ...quartet(snap, mem(snap, { id: 'mem-big-valence', ownerId: owner, tick: snap.tick, valence: 999 })),
+      ...quartet(snap, mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick - 1, valence: 1, sourceEventId: 'ev-real' })),
     ]
     withSourceEvent(snap, 'ev-x', snap.tick)
     withSourceEvent(snap, 'ev-real', snap.tick - 1)

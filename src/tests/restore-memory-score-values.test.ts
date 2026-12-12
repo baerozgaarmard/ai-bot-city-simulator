@@ -16,6 +16,22 @@ const timeForTick = (tick: number) => { const m = 480 + tick; return `${String(M
 const pairUp = (snap: any) => { const [a, b] = snap.agents; a.relationships[b.id] = 58; b.relationships[a.id] = 58 }
 const summary = (snap: any) => `${snap.agents[0].name} and ${snap.agents[1].name} talked at Central Park about their day.`
 const mem = (snap: any, over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: snap.agents[0].id, type: 'episodic', tick: snap.tick, agentIds: [snap.agents[1].id], locationId: 'park', summary: summary(snap), importance: 7, valence: 1, sourceEventId: 'ev-x', tags: ['social', 'park'], ...over })
+
+// The other three rows of the main row's conversation quartet:
+// restore() drops an incomplete conversation whole below the
+// memory cap, so a synthetic row needs its whole quartet alive.
+const quartet = (snap: any, main: any) => {
+  const [a, b] = snap.agents
+  const row = (owner: any, other: any, type: string) => mem(snap, {
+    id: `${main.id}-${owner.id === a.id ? 'a' : 'b'}-${type}`, ownerId: owner.id, type,
+    tick: main.tick, agentIds: [other.id], sourceEventId: main.sourceEventId,
+    ...(type === 'relationship'
+      ? { summary: `Relationship with ${other.name} improved after talking at Central Park.`, importance: 5, tags: ['relationship'] }
+      : {}),
+  })
+  return [main, ...[row(a, b, 'episodic'), row(a, b, 'relationship'), row(b, a, 'episodic'), row(b, a, 'relationship')]
+    .filter(r => !(r.ownerId === main.ownerId && r.type === main.type))]
+}
 const withSourceEvent = (snap: any, id: string, tick: number) => { snap.events.unshift({ id, tick, time: timeForTick(tick), category: 'SOCIAL', agentId: snap.agents[0].id, agentName: snap.agents[0].name, locationId: 'park', message: summary(snap) }); return snap }
 
 // tryPair is the only memory writer, and it writes fixed scores:
@@ -41,10 +57,10 @@ describe('restore() re-derives memory scores', () => {
     const owner = snap.agents[0].id
     pairUp(snap)
     snap.memories = [
-      mem(snap, { id: 'mem-ep-zero', tick: 10, importance: 0, valence: -1, sourceEventId: 'ev-10' }),
-      mem(snap, { id: 'mem-ep-frac', tick: 20, importance: 3.5, valence: 0, sourceEventId: 'ev-20' }),
-      mem(snap, { id: 'mem-rel-max', type: 'relationship', tick: 30, importance: 10, valence: 999, sourceEventId: 'ev-30', summary: `Relationship with ${snap.agents[1].name} improved after talking at Central Park.`, tags: ['relationship'] }),
-      mem(snap, { id: 'mem-ep-real', tick: 40, importance: 7, valence: 1, sourceEventId: 'ev-40' }),
+      ...quartet(snap, mem(snap, { id: 'mem-ep-zero', tick: 10, importance: 0, valence: -1, sourceEventId: 'ev-10' })),
+      ...quartet(snap, mem(snap, { id: 'mem-ep-frac', tick: 20, importance: 3.5, valence: 0, sourceEventId: 'ev-20' })),
+      ...quartet(snap, mem(snap, { id: 'mem-rel-max', type: 'relationship', tick: 30, importance: 10, valence: 999, sourceEventId: 'ev-30', summary: `Relationship with ${snap.agents[1].name} improved after talking at Central Park.`, tags: ['relationship'] })),
+      ...quartet(snap, mem(snap, { id: 'mem-ep-real', tick: 40, importance: 7, valence: 1, sourceEventId: 'ev-40' })),
     ]
     for (const t of [10, 20, 30, 40]) withSourceEvent(snap, `ev-${t}`, t)
     const e = new SimEngine(7)

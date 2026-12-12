@@ -17,6 +17,22 @@ const timeForTick = (tick: number) => { const m = 480 + tick; return `${String(M
 const pairUp = (snap: any) => { const [a, b] = snap.agents; a.relationships[b.id] = 58; b.relationships[a.id] = 58 }
 const summary = (snap: any) => `${snap.agents[0].name} and ${snap.agents[1].name} talked at Central Park about their day.`
 const mem = (snap: any, over: Record<string, unknown>) => ({ id: 'mem-x', ownerId: snap.agents[0].id, type: 'episodic', tick: snap.tick, agentIds: [snap.agents[1].id], locationId: 'park', summary: summary(snap), importance: 7, valence: 1, sourceEventId: 'ev-x', tags: ['social', 'park'], ...over })
+
+// The other three rows of the main row's conversation quartet:
+// restore() drops an incomplete conversation whole below the
+// memory cap, so a synthetic row needs its whole quartet alive.
+const quartet = (snap: any, main: any) => {
+  const [a, b] = snap.agents
+  const row = (owner: any, other: any, type: string) => mem(snap, {
+    id: `${main.id}-${owner.id === a.id ? 'a' : 'b'}-${type}`, ownerId: owner.id, type,
+    tick: main.tick, agentIds: [other.id], sourceEventId: main.sourceEventId,
+    ...(type === 'relationship'
+      ? { summary: `Relationship with ${other.name} improved after talking at Central Park.`, importance: 5, tags: ['relationship'] }
+      : {}),
+  })
+  return [main, ...[row(a, b, 'episodic'), row(a, b, 'relationship'), row(b, a, 'episodic'), row(b, a, 'relationship')]
+    .filter(r => !(r.ownerId === main.ownerId && r.type === main.type))]
+}
 const ev = (snap: any, over: Record<string, unknown>) => ({ id: 'ev-x', tick: snap.tick, time: timeForTick(snap.tick), category: 'SOCIAL', agentId: snap.agents[0].id, agentName: snap.agents[0].name, locationId: 'park', message: summary(snap), ...over })
 
 // restore() dropped malformed history rows (null entries) but trusted
@@ -45,7 +61,8 @@ describe('restore() normalizes history to the live bounds', () => {
     snap.memories = [
       mem(snap, { id: 'mem-future', ownerId: owner, tick: 999999, importance: 1 }),
       mem(snap, { id: 'mem-orphan', ownerId: 'agent-ghost', tick: snap.tick }),
-      mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, sourceEventId: 'ev-real' }),
+      ...quartet(snap, mem(snap, { id: 'mem-real', ownerId: owner, tick: snap.tick, sourceEventId: 'ev-real' })),
+      ...quartet(snap, mem(snap, { id: 'mem-dup', ownerId: owner, tick: snap.tick - 1, sourceEventId: 'ev-dup' })),
       ...Array.from({ length: 3000 }, () => mem(snap, { id: 'mem-dup', ownerId: owner, tick: snap.tick - 1, sourceEventId: 'ev-dup' })),
     ]
     snap.events = [
@@ -78,13 +95,16 @@ describe('restore() normalizes history to the live bounds', () => {
     const snap: any = src.snapshot()
     const owner = snap.agents[0].id
     pairUp(snap)
-    snap.memories = [mem(snap, { id: 'mem-old', ownerId: owner, tick: 0, sourceEventId: 'ev-old' })]
-    // The 600 filler events are content-distinct (24 agents x 25
-    // ticks, each naming its pair the way tryPair writes it):
-    // restore() dedupes content-identical rows, and this test
-    // needs 600 distinct rows to exercise the 500-event bound.
+    snap.memories = quartet(snap, mem(snap, { id: 'mem-old', ownerId: owner, tick: 0, sourceEventId: 'ev-old' }))
+    // The 600 filler events are content-distinct MOVEMENT rows
+    // (24 agents x 25 ticks, each naming its arrival the way
+    // arrive() writes it): restore() dedupes content-identical
+    // rows, and this test needs 600 distinct rows to exercise the
+    // 500-event bound. They are not SOCIAL rows — a SOCIAL event
+    // without its four memories is an incomplete conversation
+    // restore() drops whole below the memory cap.
     snap.events = [
-      ...Array.from({ length: 600 }, (_, i) => { const a = snap.agents[i % 24], b = snap.agents[(i % 24 + 1) % 24]; return ev(snap, { id: `ev-${i}`, tick: Math.floor(i / 24) + 1, agentId: a.id, agentName: a.name, message: `${a.name} and ${b.name} talked at Central Park about their day.` }) }),
+      ...Array.from({ length: 600 }, (_, i) => { const a = snap.agents[i % 24]; return ev(snap, { id: `ev-${i}`, tick: Math.floor(i / 24) + 1, category: 'MOVEMENT', agentId: a.id, agentName: a.name, message: `${a.name} arrived at Central Park to socialize.` }) }),
       ev(snap, { id: 'ev-old', tick: 0, time: timeForTick(0) }),
     ]
     const e = new SimEngine(7)

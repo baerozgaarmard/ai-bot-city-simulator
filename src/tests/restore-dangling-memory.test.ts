@@ -29,7 +29,12 @@ describe('restore() drops memories whose source event does not survive', () => {
   it('drops a memory forged to point at a nonexistent event', () => {
     const s = genuineSave()
     const victim = s.memories[0]
-    const keep = s.memories[1]
+    // A memory from a different conversation: below the memory cap
+    // the victim's own quartet is incomplete once its row drops,
+    // so the whole conversation goes with it (see
+    // restore-conversation-quartet).
+    const keep = s.memories.find((m: any) => m.sourceEventId !== victim.sourceEventId)
+    expect(keep).toBeDefined()
     victim.sourceEventId = 'ev-ghost'
     const e = new SimEngine(7)
     e.restore(s)
