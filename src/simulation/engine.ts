@@ -1775,7 +1775,68 @@ export class SimEngine {
       if (ev.tick - (lastGoalTick.get(ev.agentId) ?? -Infinity) < 16) continue
       lastGoalTick.set(ev.agentId, ev.tick); keptGoals.add(ev.id)
     }
-    const survivingEvents = categoryEvents.filter((ev: any) => ev.category !== 'GOAL' || keptGoals.has(ev.id))
+    // Surviving history also has a sequence, not just well-formed
+    // rows at live spacing. Retention keeps a newest-first suffix
+    // plus the SOCIAL rows live memories reference, and
+    // clearEvents() drops every unreferenced row, so between two
+    // surviving unreferenced rows for one agent nothing
+    // unreferenced can have been pruned or cleared away: a GOAL
+    // row's next-older surviving row is the MOVEMENT arrival for
+    // that goal at that location — or a SOCIAL row, since a
+    // conversation release completes Socialize and a referenced
+    // SOCIAL row can outlive a Clear that dropped the rows
+    // between it and a later GOAL — a SOCIAL row's next-older
+    // row for either participant is their Socialize arrival at
+    // that location or an earlier conversation they resumed
+    // from, and a SYSTEM join has no older row at all. Eating,
+    // Resting and Sleeping are never exhaustion-interrupted, so
+    // those GOAL rows also sit at least their full activity
+    // after the arrival. The checks above looked at each row and
+    // each tick in isolation, so a hand-edited save loaded a
+    // GOAL row every 16 ticks with no arrivals at all, a meal
+    // completed five minutes after arriving to eat it, and a
+    // conversation for an agent whose previous row was a
+    // completed shift — forged history inflating Completed and
+    // Interactions and persisting across every later save. Walk
+    // the rows oldest-first, tracking each agent's last surviving
+    // row (both participants for a conversation), and drop a row
+    // whose predecessor live operation cannot produce; a dropped
+    // row does not become a predecessor, so a later row that
+    // does follow its arrival still keeps. A first surviving row
+    // is never dropped for its predecessor: its arrival may
+    // legitimately be pruned or cleared. A real save is never
+    // touched: five seeds at 30k minutes with resets, pauses,
+    // adds and clears held the sequence live, in snapshots and
+    // after restore, with event ids unchanged.
+    const goalOf = (ev: any) => Object.values(GOAL_FOR_TARGET_STATE).map(g => g.toLowerCase()).find(g => ev.message.endsWith(` ${g}.`))
+    const restorative: Record<string, number> = { eat: DURATION_FOR_TARGET_STATE.Eating, rest: DURATION_FOR_TARGET_STATE.Resting, sleep: DURATION_FOR_TARGET_STATE.Sleeping }
+    const lastRow = new Map<string, any>(); const keptSequence = new Set<string>()
+    // Within a tick an arrival precedes the conversation it pairs
+    // into, whatever order the saved rows list them in: a reversed
+    // history is repaired to newest-first above, which flips the
+    // within-tick order of a genuine arrival pairing.
+    const rank: Record<string, number> = { MOVEMENT: 0, SOCIAL: 1, GOAL: 2, SYSTEM: 3 }
+    for (const ev of [...categoryEvents].sort((x: any, y: any) => x.tick - y.tick || rank[x.category] - rank[y.category])) {
+      if (ev.category === 'GOAL' && !keptGoals.has(ev.id)) continue
+      const participants = [ev.agentId]
+      if (ev.category === 'SOCIAL') {
+        const locName = LOCATIONS.find(l => l.id === ev.locationId)!.name
+        const otherName = ev.message.slice(`${nameById.get(ev.agentId)} and `.length, ev.message.length - ` talked at ${locName} about their day.`.length)
+        participants.push(idByName.get(otherName))
+      }
+      const prev = lastRow.get(ev.agentId)
+      let keep = true
+      if (ev.category === 'SYSTEM') keep = !prev
+      else if (ev.category === 'GOAL' && prev && prev.category !== 'SOCIAL')
+        keep = prev.category === 'MOVEMENT' && goalOf(prev) === goalOf(ev) && prev.locationId === ev.locationId
+          && ev.tick - prev.tick >= (restorative[goalOf(ev)!] ?? 0)
+      else if (ev.category === 'SOCIAL')
+        keep = participants.every(id => { const p = lastRow.get(id); return !p || p.category === 'SOCIAL' || (p.category === 'MOVEMENT' && goalOf(p) === 'socialize' && p.locationId === ev.locationId) })
+      if (!keep) continue
+      keptSequence.add(ev.id)
+      for (const id of participants) lastRow.set(id, ev)
+    }
+    const survivingEvents = categoryEvents.filter((ev: any) => keptSequence.has(ev.id))
       .map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; return ev })
     // Existence of the source event is not the whole link either.
     // tryPair is the only memory writer, and it writes each memory

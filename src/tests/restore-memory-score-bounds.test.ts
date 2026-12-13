@@ -37,6 +37,10 @@ const quartet = (snap: any, main: any) => {
 // restore() drops memories whose source event does not survive or
 // does not agree with the memory, and these tests need the rows
 // alive to check their scores.
+// The pair's genuine rows go too: a forged conversation must not
+// hold a predecessor row live operation cannot precede a
+// conversation with (see restore-event-sequence).
+const stripPairEvents = (snap: any) => { snap.events = snap.events.filter((ev: any) => ev.agentId !== snap.agents[0].id && ev.agentId !== snap.agents[1].id) }
 const withSourceEvent = (snap: any, id: string, tick: number) => { snap.events.unshift({ id, tick, time: timeForTick(tick), category: 'SOCIAL', agentId: snap.agents[0].id, agentName: snap.agents[0].name, locationId: 'park', message: summary(snap) }); return snap }
 
 // restore() normalized history ids, ticks, owners and counts to the
@@ -56,6 +60,7 @@ describe('restore() bounds memory scoring fields', () => {
     drive(src, 500)
     const snap: any = src.snapshot()
     const owner = snap.agents[0].id
+    stripPairEvents(snap)
     pairUp(snap)
     // Each memory's source event sits at its own tick: restore()
     // dedupes content-identical rows, and this test needs all
@@ -88,6 +93,7 @@ describe('restore() bounds memory scoring fields', () => {
     drive(src, 100)
     const snap: any = src.snapshot()
     const owner = snap.agents[0].id
+    stripPairEvents(snap)
     pairUp(snap)
     // mem-real gets its own source event a tick earlier: restore()
     // dedupes memories sharing (owner, type, source event), and

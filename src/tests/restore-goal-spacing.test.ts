@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { SimEngine } from '../simulation/engine'
+import { LOCATIONS } from '../simulation/map'
 
 const drive = (e: SimEngine, minutes: number) => {
   const acc = { v: 0 }
@@ -34,20 +35,31 @@ const cleanSnap = () => {
 const forgeGoal = (snap: any, agent: any, tick: number) =>
   snap.events.unshift({ id: `forge-goal-${agent.id}-${tick}`, tick, time: '08:00', category: 'GOAL', agentId: agent.id, agentName: agent.name, locationId: agent.workplace, message: `${agent.name} completed work.` })
 
+// A completion follows its arrival (see restore-event-sequence),
+// so a spacing fixture that wants its GOAL rows judged on spacing
+// alone forges the matching arrival the tick before each one.
+const forgeArrival = (snap: any, agent: any, tick: number) => {
+  const locName = LOCATIONS.find(l => l.id === agent.workplace)!.name
+  snap.events.unshift({ id: `forge-move-${agent.id}-${tick}`, tick, time: '08:00', category: 'MOVEMENT', agentId: agent.id, agentName: agent.name, locationId: agent.workplace, message: `${agent.name} arrived at ${locName} to work.` })
+}
+
 describe('restore() keeps one agent\'s GOAL rows at live spacing', () => {
-  it('a GOAL row every tick for 60 ticks collapses to 16-tick spacing', () => {
+  it('a GOAL row every tick for 60 ticks collapses to the first', () => {
     const { snap, alice } = cleanSnap()
     for (let tick = snap.tick - 60; tick < snap.tick; tick++) forgeGoal(snap, alice, tick)
     const e = new SimEngine(7)
     e.restore(JSON.parse(JSON.stringify(snap)))
     const kept = e.events.filter(ev => ev.id.startsWith('forge-goal')).map(ev => ev.tick).sort((x, y) => x - y)
-    expect(kept).toEqual([snap.tick - 60, snap.tick - 44, snap.tick - 28, snap.tick - 12])
+    // Spacing alone kept every 16th row; with no arrivals between
+    // them the sequence rule (restore-event-sequence) keeps only
+    // the first, whose arrival may legitimately be pruned.
+    expect(kept).toEqual([snap.tick - 60])
     // Completed counts only the GOAL rows that survive.
     expect(e.completed).toBe(e.events.filter(ev => ev.category === 'GOAL').length)
     // No resurrection through a re-save.
     const e2 = new SimEngine(9)
     e2.restore(e.snapshot())
-    expect(e2.events.filter(ev => ev.id.startsWith('forge-goal'))).toHaveLength(4)
+    expect(e2.events.filter(ev => ev.id.startsWith('forge-goal'))).toHaveLength(1)
     expect(e2.completed).toBe(e.completed)
   })
 
@@ -56,9 +68,9 @@ describe('restore() keeps one agent\'s GOAL rows at live spacing', () => {
     const bob = snap.agents[1]
     snap.events = snap.events.filter((ev: any) => ev.agentId !== bob.id)
     const t = snap.tick - 100
-    for (const tick of [t, t + 15, t + 16, t + 32]) forgeGoal(snap, alice, tick)
+    for (const tick of [t, t + 15, t + 16, t + 32]) { forgeArrival(snap, alice, tick - 1); forgeGoal(snap, alice, tick) }
     // Bob's rows at the same ticks are his own spacing, not Alice's.
-    for (const tick of [t, t + 16]) forgeGoal(snap, bob, tick)
+    for (const tick of [t, t + 16]) { forgeArrival(snap, bob, tick - 1); forgeGoal(snap, bob, tick) }
     const e = new SimEngine(7)
     e.restore(JSON.parse(JSON.stringify(snap)))
     expect(e.events.filter(ev => ev.agentId === alice.id && ev.category === 'GOAL').map(ev => ev.tick).sort((x, y) => x - y))

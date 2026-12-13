@@ -33,8 +33,9 @@ describe('restore() keeps at most one SYSTEM join per agent', () => {
     for (let i = 1; i <= 600; i++) {
       snap.events.unshift({ id: `ev-forge-${i}`, tick: snap.tick - i, time: '08:00', category: 'SYSTEM', agentId: zed.id, agentName: 'Zed', locationId: locs[i % locs.length], message: 'Zed joined Smallville as Chef.' })
     }
-    // A seeded agent never joins at all, but forged joins for one
-    // still collapse to a single row rather than loading as five.
+    // A seeded agent never joins at all, and forged joins issued
+    // after her genuine history drop entirely: a join has no
+    // older row (see restore-event-sequence).
     const alice = snap.agents[0]
     for (let i = 1; i <= 5; i++) {
       snap.events.unshift({ id: `ev-alice-${i}`, tick: snap.tick - i * 10, time: '08:00', category: 'SYSTEM', agentId: alice.id, agentName: alice.name, locationId: locs[i], message: `${alice.name} joined Smallville as ${alice.role}.` })
@@ -44,7 +45,7 @@ describe('restore() keeps at most one SYSTEM join per agent', () => {
     const zedJoins = e.events.filter(ev => ev.category === 'SYSTEM' && ev.agentId === zed.id)
     expect(zedJoins).toHaveLength(1)
     expect(zedJoins[0].id).toBe(genuine.id)
-    expect(e.events.filter(ev => ev.category === 'SYSTEM' && ev.agentId === alice.id)).toHaveLength(1)
+    expect(e.events.filter(ev => ev.category === 'SYSTEM' && ev.agentId === alice.id)).toHaveLength(0)
     // The forged rows crowded nothing genuine out of retention.
     expect(e.events.filter(ev => ev.category === 'GOAL')).toHaveLength(
       snap.events.filter((ev: any) => ev.category === 'GOAL').length)

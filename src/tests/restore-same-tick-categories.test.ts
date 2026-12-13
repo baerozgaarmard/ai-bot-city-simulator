@@ -44,7 +44,10 @@ const cleanSocialSnap = () => {
   const src = new SimEngine(42)
   drive(src, 500)
   const snap: any = src.snapshot()
-  snap.events = snap.events.filter((ev: any) => ev.category !== 'SOCIAL')
+  // No surviving rows at all: a forged conversation's participants
+  // must not hold a predecessor row live operation cannot precede
+  // a conversation with (see restore-event-sequence).
+  snap.events = []
   snap.memories = []
   for (const a of snap.agents) a.relationships = {}
   snap.interactions = 0
