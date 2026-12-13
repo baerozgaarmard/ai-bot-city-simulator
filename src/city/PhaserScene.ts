@@ -293,7 +293,23 @@ export class PhaserScene extends Phaser.Scene {
     })
     this.input.on('pointerup', endDrag)
     this.input.on('pointerupoutside', endDrag)
-    this.scale.on('resize', () => this.cameras.main.setViewport(0, 0, this.scale.width, this.scale.height))
+    // A resize keeps the world point at the centre of the pane centred:
+    // setViewport alone preserves scroll, so the view stays anchored to
+    // the pane's top-left corner — collapsing the registry panel
+    // (pane 736 -> 957px wide in a 1400px window) left the fitted city
+    // ~70px left of centre with the extra space all on the right, and
+    // shrinking the window cropped the city from the right and bottom
+    // instead of around the point the user was looking at. Capture the
+    // centre (scroll + half the old viewport, the midPoint definition)
+    // and re-centre on it after setViewport; the old size comes from
+    // the event's previousWidth/previousHeight, not cam.width —
+    // Phaser's own CameraManager resize listener runs first and has
+    // already setSize'd the camera to the new size, so reading
+    // cam.width here captures the new centre and the re-centre is a
+    // no-op (measured: the city stayed ~70px off centre). Zoom is
+    // deliberately untouched, so a manual zoom/pan survives a resize.
+    // While following an agent update() re-centres every frame anyway.
+    this.scale.on('resize', (_gameSize: unknown, _baseSize: unknown, _displaySize: unknown, previousWidth: number, previousHeight: number) => { const cam = this.cameras.main; const cx = cam.scrollX + previousWidth / 2, cy = cam.scrollY + previousHeight / 2; cam.setViewport(0, 0, this.scale.width, this.scale.height); cam.centerOn(cx, cy) })
   }
   ensureAgent(id: string) {
     const a = engine.agents.find(x => x.id === id)!; if (!a) return
