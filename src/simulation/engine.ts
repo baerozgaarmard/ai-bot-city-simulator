@@ -389,9 +389,37 @@ export class SimEngine {
     // probe, and most nights the whole city slept starving. At hunger
     // 80 the meal scores 96 + 40 = 136, above every other candidate's
     // maximum; below 80 the choice is unchanged.
-    candidates.push(['Eat', this.locById(a.hunger > 50 ? 'restaurant' : 'cafe'), 'Eating', 'Eating', 30, a.hunger * 1.2 + (hour === 12 || hour === 19 ? 20 : 0) + (a.hunger >= 80 ? 40 : 0)])
-    candidates.push(['Rest', this.locById('residential'), 'Resting', 'Resting at home', 60, (100 - a.energy) * 1.1])
-    candidates.push(['Sleep', this.locById('residential'), 'Sleeping', 'Sleeping', 120, (hour >= 22 || hour < 6 ? 90 : 0) + (100 - a.energy) * 0.4])
+    // A low-mood agent's needs come before the outing pickGoal
+    // prescribes for low mood. Socialize's floor at sociability 100
+    // (the inspector slider's maximum) is 80 + 20 low-mood bonus =
+    // 120, above Work's daytime maximum for routine >= 85, Rest's
+    // 110 maximum and Sleep's usual ~110 at night — so dragging one
+    // slider to 100 on a high-routine seed agent closed a trap the
+    // +3 outing lift could not break: Eat and Rest only won once
+    // hunger/energy were already critical, the hunger >= 80 /
+    // energy <= 10 mood dent was the agent's normal state, and the
+    // dent held mood under 50 — and Socialize's floor in place —
+    // forever. Leo (routine 95) spent 28,889 of 30,000 probe minutes
+    // below mood 50 ending at 9, Ethan 27,307, Alice 24,486, Fiona
+    // 19,585, and an all-traits-100 added agent 29,026; Mia
+    // (routine 70) escaped, which is why the outing lift alone
+    // looked sufficient. While mood is low, the need bonuses below
+    // trigger before the dent zone instead of inside it — a meal
+    // from hunger 55, a rest from energy 40, sleep at night from
+    // energy 50 — so the cause of the low mood is fixed first and
+    // the agent climbs out (<= ~4,100 low-mood minutes in the same
+    // probes). The bonuses are mood-gated, not global: servicing
+    // every agent's needs this early pinned city mood at 100 for
+    // 44-67% of agent-minutes, while gated it stays at the usual
+    // 28-29%, because a healthy city is below mood 50 under 1% of
+    // the time. Rest also keeps an unconditional +40 at energy
+    // <= 10, the mirror of Eat's critical-hunger bonus: Rest's 110
+    // maximum otherwise loses to Shop's 125 (curiosity 100) even at
+    // 0 energy, and the exhaustion interrupt's completion sent the
+    // agent straight back out.
+    candidates.push(['Eat', this.locById(a.hunger > 50 ? 'restaurant' : 'cafe'), 'Eating', 'Eating', 30, a.hunger * 1.2 + (hour === 12 || hour === 19 ? 20 : 0) + (a.hunger >= 80 || (a.mood < 50 && a.hunger >= 55) ? 40 : 0)])
+    candidates.push(['Rest', this.locById('residential'), 'Resting', 'Resting at home', 60, (100 - a.energy) * 1.1 + (a.energy <= 10 ? 40 : a.mood < 50 && a.energy <= 40 ? 60 : 0)])
+    candidates.push(['Sleep', this.locById('residential'), 'Sleeping', 'Sleeping', 120, (hour >= 22 || hour < 6 ? 90 : 0) + (100 - a.energy) * 0.4 + ((hour >= 22 || hour < 6) && a.mood < 50 && a.energy <= 50 ? 30 : 0)])
     candidates.push(['Socialize', this.locById(this.rng() > 0.5 ? 'park' : 'cafe'), 'Socializing', 'Socializing', 40, a.personality.sociability * 0.8 + (a.mood < 50 ? 20 : 0) + Math.min(45, (this.simMinutes - (this.lastSocial.get(a.id) ?? this.simMinutes)) / 60)])
     // Shop used to score 25 + curiosity * 0.2 (29-44), below every other
     // goal's floor — Work is 70+ in the day, Sleep 90+ at night, Rest up

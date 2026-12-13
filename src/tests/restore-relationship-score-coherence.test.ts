@@ -15,6 +15,17 @@ const pairCount = (memories: any[], aId: string, bId: string) =>
     memories.filter(m => m.type === t && m.ownerId === aId && m.agentIds[0] === bId).length,
     memories.filter(m => m.type === t && m.ownerId === bId && m.agentIds[0] === aId).length,
   ]))
+// Any pair that has talked at least twice in the snapshot. The pair
+// used to be hard-coded (Yusuf–Leo by tick 3000 on seed 42), but
+// pickGoal utility changes legitimately reshuffle who meets whom;
+// the forged-score assertions only need a genuine pair with a
+// history floor above the one-conversation 58.
+const findPair = (snap: any) => {
+  for (const a of snap.agents) for (const id of Object.keys(a.relationships)) {
+    if (pairCount(snap.memories, a.id, id) >= 2) return { owner: a, otherId: id }
+  }
+  return { owner: undefined, otherId: '' }
+}
 const floorFor = (c: number) => Math.min(100, 50 + 8 * Math.max(c, 1))
 
 // tryPair is the only writer of relationship scores: each
@@ -38,10 +49,8 @@ describe('restore() keeps relationship scores coherent with the surviving histor
     const src = new SimEngine(42)
     drive(src, 3000)
     const snap: any = src.snapshot()
-    // Yusuf–Leo talked twice by tick 3000 on seed 42 (genuine 66/66).
-    const owner = snap.agents.find((a: any) => a.relationships['agent-11-leo'] !== undefined && pairCount(snap.memories, a.id, 'agent-11-leo') >= 2)
+    const { owner, otherId } = findPair(snap)
     expect(owner).toBeDefined()
-    const otherId = 'agent-11-leo'
     const other = snap.agents.find((a: any) => a.id === otherId)
     const c = pairCount(snap.memories, owner.id, otherId)
     expect(owner.relationships[otherId]).toBe(floorFor(c))
@@ -93,8 +102,8 @@ describe('restore() keeps relationship scores coherent with the surviving histor
     const src = new SimEngine(42)
     drive(src, 3000)
     const snap: any = src.snapshot()
-    const owner = snap.agents.find((a: any) => a.relationships['agent-11-leo'] !== undefined && pairCount(snap.memories, a.id, 'agent-11-leo') >= 2)
-    const otherId = 'agent-11-leo'
+    const { owner, otherId } = findPair(snap)
+    expect(owner).toBeDefined()
     const other = snap.agents.find((a: any) => a.id === otherId)
     owner.relationships[otherId] = 58.5
     other.relationships[owner.id] = 58.5
