@@ -564,7 +564,31 @@ export class SimEngine {
     // partner's clock kept accruing from its last outing and its
     // Socialize utility stayed inflated, sending it straight back out
     // after the cooldown instead of moving on.
-    if (a.goal === 'Socialize') this.lastSocial.set(a.id, this.simMinutes)
+    if (a.goal === 'Socialize') {
+      this.lastSocial.set(a.id, this.simMinutes)
+      // A finished outing also lifts mood, the way a finished shift
+      // lifts confidence: Socialize was the one goal whose completion
+      // paid nothing back, yet pickGoal sends low-mood agents out to
+      // socialize (the mood < 50 bonus) — so the remedy never remedied
+      // anything. At seed sociability (<= 85) the fed-and-rested
+      // recovery in step() covers it, but the Add Agent form and the
+      // inspector slider both reach 100, and there the loop closed:
+      // Socialize's floor (100 * 0.8 + 20 low-mood bonus) beats Work's
+      // daytime maximum for most routines, the agent socialized
+      // through the night instead of sleeping, and the hunger/
+      // exhaustion mood dent kept mood under 50 forever, holding the
+      // bonus in place. An added agent at sociability 100, energy 0,
+      // mood 0 spent all 30,000 minutes of a probe below mood 50 and
+      // never worked, shopped or commuted once; Mia with her slider
+      // at 100 was below 50 for 29,262 of 30,000 minutes, ending at
+      // mood 0. +3 per completed outing is enough for the remedy to
+      // work — the same agent escapes within ~3,100 low-mood minutes
+      // and works/shops/commutes normally — without pinning the
+      // normal city's mood at the cap (at-100 share 24.7% -> 28.0% on
+      // seed 42, 24.8% -> 27.5% on 777, inside the saturation test's
+      // 0.30 bound; +5 pushed it to ~29%).
+      a.mood = Math.min(100, a.mood + 3)
+    }
     // A finished Shopping activity resets the shopping clock, the same
     // way a finished Socializing activity resets the loneliness clock:
     // without this the bonus would keep stacking after every trip and
