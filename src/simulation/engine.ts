@@ -1743,13 +1743,40 @@ export class SimEngine {
     const tickKey = (ev: any) => `${ev.agentId}|${ev.tick}`
     const movementKeys = new Set(afterSocial.filter((ev: any) => ev.category === 'MOVEMENT').map(tickKey))
     const systemKeys = new Set(afterSocial.filter((ev: any) => ev.category === 'SYSTEM').map(tickKey))
-    const survivingEvents = afterSocial.filter((ev: any) => {
+    const categoryEvents = afterSocial.filter((ev: any) => {
       const k = tickKey(ev)
       if (ev.category === 'GOAL') return !movementKeys.has(k) && !systemKeys.has(k) && !socialSeen.has(k)
       if (ev.category === 'SYSTEM') return !socialSeen.has(k)
       if (ev.category === 'MOVEMENT') return socialSeen.has(k) || !systemKeys.has(k)
       return true
-    }).map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; return ev })
+    })
+    // Completions are also spaced, not just unique per tick:
+    // complete() sets a 2-minute cooldown and the shortest activity
+    // (Commute) runs 15 minutes, so one agent's GOAL rows sit at
+    // least 17 ticks apart — 16 when a Reset clears the cooldown
+    // and the agent re-picks Commute at the bus stop on the next
+    // decision tick. The exhaustion interrupt cannot beat that
+    // either: it only cuts an activity pickGoal chose over Rest,
+    // which bounds how empty the agent started it (probes on seven
+    // seeds, 30k minutes each with random resets, pauses, adds and
+    // clears, and on four seeds with every agent's sociability
+    // slider at 100, all held a 17-tick minimum). The per-tick
+    // dedupe above only collapsed GOAL rows sharing a tick, so a
+    // hand-edited save issuing one agent a GOAL row at each of 60
+    // consecutive ticks loaded 59 of them, inflating Completed
+    // against a saved 0 and persisting across every later save.
+    // Keep the earliest row of each 16-tick run, per agent, so a
+    // flood collapses to the spacing live operation allows and
+    // genuine rows before it anchor what survives. A real save is
+    // never touched: its GOAL rows already sit further apart.
+    const lastGoalTick = new Map<string, number>(); const keptGoals = new Set<string>()
+    for (const ev of [...categoryEvents].reverse()) {
+      if (ev.category !== 'GOAL') continue
+      if (ev.tick - (lastGoalTick.get(ev.agentId) ?? -Infinity) < 16) continue
+      lastGoalTick.set(ev.agentId, ev.tick); keptGoals.add(ev.id)
+    }
+    const survivingEvents = categoryEvents.filter((ev: any) => ev.category !== 'GOAL' || keptGoals.has(ev.id))
+      .map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; return ev })
     // Existence of the source event is not the whole link either.
     // tryPair is the only memory writer, and it writes each memory
     // in the same call that logs its SOCIAL event: the memory's
