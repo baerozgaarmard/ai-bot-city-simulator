@@ -1,8 +1,18 @@
 import type { Location, Pos } from './types'
 export const GRID_W = 22, GRID_H = 16
+// Each location's `actions` are the activity states that actually
+// happen at its entrance, printed by the Locations view. They used
+// to claim things that never happen there — Central Park listed
+// 'Resting' (Rest always goes to the Residential District) and the
+// Bus Stop listed 'Waiting', a state live operation never sets —
+// while omitting Working from five of the seven workplaces, where
+// it is the most common state at the cafe, park and bus stop in a
+// 30,000-minute probe. Conversing belongs wherever Socializing
+// does (park and cafe, pickGoal's two Socialize locations), and
+// Working belongs at every seed workplace — all but residential.
 export const LOCATIONS: Location[] = [
-  { id: 'cafe', name: 'Neural Cafe', type: 'cafe', entrance: { x: 6, y: 3 }, tiles: [{ x: 3, y: 3 }, { x: 4, y: 3 }, { x: 5, y: 3 }, { x: 3, y: 4 }, { x: 4, y: 4 }, { x: 5, y: 4 }], actions: ['Eat', 'Socialize', 'Conversing'] },
-  { id: 'park', name: 'Central Park', type: 'park', entrance: { x: 10, y: 8 }, tiles: [{ x: 8, y: 8 }, { x: 9, y: 8 }, { x: 10, y: 8 }, { x: 11, y: 8 }, { x: 8, y: 9 }, { x: 9, y: 9 }, { x: 10, y: 9 }, { x: 11, y: 9 }], actions: ['Socialize', 'Resting'] },
+  { id: 'cafe', name: 'Neural Cafe', type: 'cafe', entrance: { x: 6, y: 3 }, tiles: [{ x: 3, y: 3 }, { x: 4, y: 3 }, { x: 5, y: 3 }, { x: 3, y: 4 }, { x: 4, y: 4 }, { x: 5, y: 4 }], actions: ['Eating', 'Socializing', 'Conversing', 'Working'] },
+  { id: 'park', name: 'Central Park', type: 'park', entrance: { x: 10, y: 8 }, tiles: [{ x: 8, y: 8 }, { x: 9, y: 8 }, { x: 10, y: 8 }, { x: 11, y: 8 }, { x: 8, y: 9 }, { x: 9, y: 9 }, { x: 10, y: 9 }, { x: 11, y: 9 }], actions: ['Socializing', 'Conversing', 'Working'] },
   { id: 'residential', name: 'Residential District', type: 'home', entrance: { x: 6, y: 12 }, tiles: [{ x: 3, y: 11 }, { x: 4, y: 11 }, { x: 5, y: 11 }, { x: 3, y: 12 }, { x: 4, y: 12 }, { x: 5, y: 12 }], actions: ['Resting', 'Sleeping'] },
   // The entrance sits on the front (south) side of the footprint, like
   // every other building's. It used to be (15,9), on the north side:
@@ -35,9 +45,9 @@ export const LOCATIONS: Location[] = [
   // Old saves still load: restore() canonicalizes the target
   // location by id and snaps a Shopping/Working agent onto the
   // current entrance.
-  { id: 'shop', name: 'Corner Shop', type: 'shop', entrance: { x: 4, y: 9 }, tiles: [{ x: 1, y: 9 }, { x: 2, y: 9 }, { x: 1, y: 10 }, { x: 2, y: 10 }], actions: ['Shopping'] },
+  { id: 'shop', name: 'Corner Shop', type: 'shop', entrance: { x: 4, y: 9 }, tiles: [{ x: 1, y: 9 }, { x: 2, y: 9 }, { x: 1, y: 10 }, { x: 2, y: 10 }], actions: ['Shopping', 'Working'] },
   { id: 'office', name: 'Office Building', type: 'office', entrance: { x: 14, y: 5 }, tiles: [{ x: 14, y: 2 }, { x: 15, y: 2 }, { x: 16, y: 2 }, { x: 14, y: 3 }, { x: 15, y: 3 }, { x: 16, y: 3 }, { x: 14, y: 4 }, { x: 15, y: 4 }, { x: 16, y: 4 }], actions: ['Working'] },
-  { id: 'restaurant', name: 'Restaurant', type: 'restaurant', entrance: { x: 18, y: 5 }, tiles: [{ x: 18, y: 2 }, { x: 19, y: 2 }, { x: 18, y: 3 }, { x: 19, y: 3 }], actions: ['Eating'] },
+  { id: 'restaurant', name: 'Restaurant', type: 'restaurant', entrance: { x: 18, y: 5 }, tiles: [{ x: 18, y: 2 }, { x: 19, y: 2 }, { x: 18, y: 3 }, { x: 19, y: 3 }], actions: ['Eating', 'Working'] },
   // The entrance sits south-east of the shelter tile, in front of the
   // shelter. It used to be (11,13), on the road north of the shelter
   // tile (11,14): iso depth grows with x+y, so a waiting agent there
@@ -53,7 +63,7 @@ export const LOCATIONS: Location[] = [
   // south road extends to (12,13) to serve it. Old saves still
   // load: restore() canonicalizes the target location by id and
   // snaps a Commuting/Working agent onto the current entrance.
-  { id: 'bus', name: 'Bus Stop', type: 'transit', entrance: { x: 12, y: 14 }, tiles: [{ x: 11, y: 14 }], actions: ['Waiting', 'Commuting'] },
+  { id: 'bus', name: 'Bus Stop', type: 'transit', entrance: { x: 12, y: 14 }, tiles: [{ x: 11, y: 14 }], actions: ['Commuting', 'Working'] },
 ]
 // Road network (tile-based, grid coordinates, not screen coordinates).
 // Before this fix the city had only a single cross: y=7 and x=10, with no
