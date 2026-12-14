@@ -325,16 +325,16 @@ describe('engine', () => {
     const acc = { v: 0 }; for (let i = 0; i < 5; i++) e.step(1, acc)
     expect(e.agents[0].state).not.toBe('Conversing')
   })
-  it('a restored Conversing agent is not re-paired by a passer-by before the release guard runs', () => {
-    // Regression: restore() clears the conv map but leaves agents flagged
-    // Conversing until the next decision tick's guard releases them. In
-    // that window the movement phase runs first, and arrive() used to
-    // accept Conversing agents as partners when they held no conv entry
-    // — so a third agent arriving at the same entrance re-paired with the
-    // desynced agent, silently re-starting its 10-minute timer
-    // mid-conversation (a 17-minute Conversing streak observed in a
-    // 30k-tick stress run) instead of letting the guard release it to
-    // Idle. Only Socializing agents are now eligible partners.
+  it('a restored Conversing agent is not re-paired by a passer-by', () => {
+    // Regression: restore() used to clear the conv map but leave agents
+    // flagged Conversing until the next decision tick's guard released
+    // them. In that window the movement phase runs first, and arrive()
+    // used to accept Conversing agents as partners when they held no
+    // conv entry — so a third agent arriving at the same entrance
+    // re-paired with the desynced agent, silently re-starting its
+    // 10-minute timer mid-conversation (a 17-minute Conversing streak
+    // observed in a 30k-tick stress run). Only Socializing agents are
+    // eligible partners, and the saved timer now resumes with the pair.
     const e = new SimEngine(77); const park = LOCATIONS.find(l => l.id === 'park')!
     const [a, b] = e.agents
     for (const ag of [a, b]) {
@@ -346,15 +346,15 @@ describe('engine', () => {
     expect(a.state).toBe('Conversing'); expect(b.state).toBe('Conversing')
     e.restore(e.snapshot())
     const [a2, b2, c] = e.agents
-    expect((e as any).conv.size).toBe(0)
+    expect((e as any).conv.size).toBe(2) // the saved timer resumed with the pair
     expect(a2.state).toBe('Conversing'); expect(b2.state).toBe('Conversing')
     c.pos = { ...park.entrance }; c.state = 'Socializing'; c.path = []; c.dest = null
     c.activityUntil = e.simMinutes + 40; c.cooldownUntil = 0
     ;(c as any)._target = { loc: park, state: 'Socializing', activity: 'Socializing', durationMin: 40 }
     ;(e as any).arrive(c)
-    expect(c.state).toBe('Socializing'); expect((e as any).conv.size).toBe(0)
+    expect(c.state).toBe('Socializing'); expect((e as any).conv.size).toBe(2)
     const acc = { v: 0 }; e.step(1, acc)
-    expect(a2.state).toBe('Idle'); expect(b2.state).toBe('Idle')
+    expect(a2.state).toBe('Conversing'); expect(b2.state).toBe('Conversing')
   })
   it('add agent appears and ticks', () => {
     const e = new SimEngine(5); const before = e.agents.length
@@ -567,9 +567,9 @@ describe('engine', () => {
     // windows, so a pair mid-conversation when saved was released by
     // the guard with no 30-minute no-repeat block — after the 5-minute
     // cooldown both could re-pick Socialize at the same entrance and
-    // pair again, looking like one endless conversation. A load now
-    // treats the cut-short conversation as finished: the pair cannot
-    // re-form for 30 minutes.
+    // pair again, looking like one endless conversation. The saved
+    // conversation now resumes on its timer, and its natural release
+    // sets the same 30-minute block a live split does.
     const e = new SimEngine(77); const park = LOCATIONS.find(l => l.id === 'park')!
     const [a, b] = e.agents
     const stage = (eng: SimEngine, ag: any) => {
@@ -586,7 +586,7 @@ describe('engine', () => {
     e2.restore(e.snapshot())
     const [a2, b2] = e2.agents
     expect(a2.state).toBe('Conversing')
-    const acc = { v: 0 }; e2.step(1, acc) // guard releases the cut-short pair
+    const acc = { v: 0 }; for (let i = 0; i < 11; i++) e2.step(1, acc) // past the resumed 10-minute timer
     expect(a2.state).toBe('Idle'); expect(b2.state).toBe('Idle')
     stage(e2, a2); stage(e2, b2); (e2 as any).arrive(a2)
     expect(a2.state).toBe('Socializing'); expect(b2.state).toBe('Socializing')

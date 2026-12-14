@@ -1101,10 +1101,16 @@ export class SimEngine {
   snapshot() {
     // conv is a live timer map, not serializable as-is: record the
     // unordered pairs mid-conversation (one entry per pair, not per
-    // direction) so restore() can carry their no-repeat window, and
-    // the per-pair lastTalk windows in array form. Both are on the
+    // direction) with the minute their conversation ends, and the
+    // per-pair lastTalk windows in array form. Both are on the
     // simMinutes timeline, so they stay valid across the round-trip.
-    const convPairs = [...this.conv].filter(([id, c]) => id < c.other).map(([id, c]) => [id, c.other])
+    // The expiry matters: without it restore() could only treat the
+    // load as the moment the pair split, so a conversation saved two
+    // minutes in ended on the first tick after the load instead of
+    // running its remaining eight — the one live timer a save/load
+    // truncated, while activity windows, cooldowns, goal clocks,
+    // no-repeat windows and the RNG sequence all survive exactly.
+    const convPairs = [...this.conv].filter(([id, c]) => id < c.other).map(([id, c]) => [id, c.other, c.until])
     const lastTalk = [...this.lastTalk].map(([id, m]) => [id, [...m]])
     // The loneliness clock is per-agent state on the simMinutes timeline,
     // like lastTalk: without it a load reset every agent to "never
@@ -2496,14 +2502,13 @@ export class SimEngine {
     // did — re-creating it from the seed would replay from the start.
     if (typeof s.seed === 'number') this.seed = s.seed
     if (Number.isInteger(s.rngState) && s.rngState >= 0 && s.rngState <= 0xffffffff) this.rng.setState(s.rngState)
-    // Clear live conversation timers: they are not part of the snapshot,
-    // and a stale entry from the pre-load session would outlive the load
-    // — its `until` is on the old timeline, so a restored Conversing
-    // agent could stay Conversing, talking to nobody, until that stale
-    // timer passed, and a restored Socializing agent could never be
-    // picked as a partner again (arrive() requires !conv.has(o.id)).
-    // Clearing matches a fresh page load, where the guard releases
-    // restored Conversing agents on the next tick.
+    // Clear live conversation timers before rebuilding them from the
+    // snapshot below: a stale entry from the pre-load session would
+    // outlive the load — its `until` is on the old timeline, so a
+    // restored Conversing agent could stay Conversing, talking to
+    // nobody, until that stale timer passed, and a restored
+    // Socializing agent could never be picked as a partner again
+    // (arrive() requires !conv.has(o.id)).
     this.conv.clear()
     // The saved clock rows get the same drop-don't-trust treatment as
     // the history rows above. The old loops destructured each row
@@ -2567,31 +2572,41 @@ export class SimEngine {
     restoreClock(s.lastSocial, this.lastSocial)
     restoreClock(s.lastShop, this.lastShop)
     restoreClock(s.lastCommute, this.lastCommute)
-    // the guard releases both on the next tick — so treat the load as
-    // the moment they split: give them the same 30-minute no-repeat
-    // window a natural release sets. Without this the pair could
+    // A convPairs row only describes a real conversation when both
+    // agents are actually Conversing at one entrance: snapshot()
+    // writes rows from the live conv map, whose members are always
+    // Conversing together at an entrance, so a row naming agents in
+    // any other state (or at different entrances) is forged or stale
+    // — and the old loop trusted it anyway, blocking a pair that
+    // never talked from pairing for 30 minutes after the load. An
+    // agent also holds at most one conversation, so a row naming an
+    // agent an earlier row already paired is dropped the same way.
+    // Valid rows name the partners for the pairing repair below, and
+    // a row whose expiry is a whole minute inside the conversation's
+    // own 10-minute span resumes that conversation: the timer is
+    // rebuilt in the pairing repair, and the natural release sets
+    // the no-repeat window when it fires. A row with no usable
+    // expiry — a save from before the expiry was recorded, or a
+    // forged one outside the span — keeps the old behaviour: the
+    // guard releases the pair on the next tick, so the load is the
+    // moment they split and gets the same 30-minute no-repeat window
+    // a natural release sets. Without that window the pair could
     // re-pick Socialize at the same entrance after the 5-minute
     // cooldown and pair again, looking like one endless conversation.
-    // A convPairs row only describes a real split when both agents are
-    // actually Conversing at one entrance: snapshot() writes rows from
-    // the live conv map, whose members are always Conversing together
-    // at an entrance, so a row naming agents in any other state (or at
-    // different entrances) is forged or stale — and the old loop
-    // trusted it anyway, blocking a pair that never talked from
-    // pairing for 30 minutes after the load. Valid rows also name the
-    // partners for the pairing repair below.
     const savedPair = new Map<string, string>()
+    const savedUntil = new Map<string, number>()
     if (Array.isArray(s.convPairs)) {
       for (const row of s.convPairs) {
         if (!Array.isArray(row)) continue
-        const [a, b] = row
+        const [a, b, until] = row
         if (typeof a !== 'string' || typeof b !== 'string' || a === b) continue
+        if (savedPair.has(a) || savedPair.has(b)) continue
         const aa = this.agents.find(x => x.id === a), bb = this.agents.find(x => x.id === b)
         if (!aa || !bb || aa.state !== 'Conversing' || bb.state !== 'Conversing') continue
         if (Math.round(aa.pos.x) !== Math.round(bb.pos.x) || Math.round(aa.pos.y) !== Math.round(bb.pos.y) || !locationAt(aa.pos)) continue
         savedPair.set(a, b); savedPair.set(b, a)
-        this.blockRePair(a, b, this.simMinutes + 30)
-        this.blockRePair(b, a, this.simMinutes + 30)
+        if (Number.isInteger(until) && until > this.simMinutes && until <= this.simMinutes + 10) { savedUntil.set(a, until); savedUntil.set(b, until) }
+        else { this.blockRePair(a, b, this.simMinutes + 30); this.blockRePair(b, a, this.simMinutes + 30) }
       }
     }
     // Conversing agents come in pairs: tryPair is the only writer of
@@ -2615,11 +2630,12 @@ export class SimEngine {
     // above already dropped as malformed does not disqualify the
     // pair: the two were still standing together talking, and the
     // guard's release handles a targetless partner without banking
-    // anything); keep those Conversing (the guard releases them next
-    // tick, completing a partner whose window passed mid-chat, as
-    // live operation does) and give them the split window even when
-    // the save carries no convPairs row for them, as a save from
-    // before that field existed does not. Two conversations can
+    // anything); keep those Conversing — resuming the saved timer
+    // when the save carries one, so the release completes a partner
+    // whose window passed mid-chat exactly as live operation does,
+    // and otherwise giving them the split window even when the save
+    // carries no convPairs row for them, as a save from before that
+    // field existed does not. Two conversations can
     // share one entrance — every Socializing agent stands on the
     // entrance tile itself, so a second pair forms beside the first
     // (seed 42 holds four Conversing agents at Central Park 760
@@ -2667,7 +2683,16 @@ export class SimEngine {
       const t: any = (a as any)._target
       const atEntrance = t?.state === 'Socializing' && Math.round(a.pos.x) === t.loc.entrance.x && Math.round(a.pos.y) === t.loc.entrance.y
       const partner = partnerOf.get(a.id)
-      if (partner) { this.blockRePair(a.id, partner, this.simMinutes + 30); continue }
+      if (partner) {
+        // Resume the saved conversation when this pairing is the one
+        // the save recorded and it carried a usable expiry; any
+        // other pairing (an old save, a forged expiry, partners the
+        // repair had to re-match) splits at the load as before.
+        const until = savedPair.get(a.id) === partner ? savedUntil.get(a.id) : undefined
+        if (until !== undefined) this.conv.set(a.id, { other: partner, until })
+        else this.blockRePair(a.id, partner, this.simMinutes + 30)
+        continue
+      }
       if (atEntrance && Number.isInteger(a.activityUntil) && a.activityUntil > this.simMinutes) { a.state = 'Socializing'; continue }
       a.state = 'Idle'; a.activity = 'Deciding what to do next'; a.goal = 'Settle in'; a.intention = 'Find a routine'; a.thought = 'Deciding what to do next.'; a.dest = null; a.activityUntil = 0; a.cooldownUntil = 0; (a as any)._target = undefined
     }

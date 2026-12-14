@@ -89,10 +89,8 @@ describe('chaos probe', () => {
           } else {
             e.restore(JSON.parse(JSON.stringify(e.snapshot())))
           }
-          // A restore clears live conversation timers by design: restored
-          // Conversing agents carry no conv entry until the next decision
-          // tick's guard releases them. Step once so the check reads
-          // post-tick state, the same state the long-run sweep checks.
+          // Step once after the op so the check reads post-tick state,
+          // the same state the long-run sweep checks.
           e.step(1, acc)
           check(`t+${i + 1} after op ${roll.toFixed(2)}`)
         }

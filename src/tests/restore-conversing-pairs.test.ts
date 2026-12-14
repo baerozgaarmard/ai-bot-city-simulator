@@ -18,9 +18,9 @@ const drive = (e: SimEngine, minutes: number) => {
 // manufacturing interactions, memories and relationship boosts no
 // conversation earned. Compatible Conversing agents at each
 // entrance are now paired up (saved convPairs partners first), so
-// both conversations survive the load for the guard to release,
-// and a convPairs row naming agents who are not Conversing
-// together no longer blocks a pair that never talked.
+// both conversations survive the load with their saved timers, and
+// a convPairs row naming agents who are not Conversing together no
+// longer blocks a pair that never talked.
 describe('restore() keeps two conversations sharing one entrance', () => {
   const park = LOCATIONS.find(l => l.id === 'park')!
   const stageSocial = (eng: SimEngine, ag: any) => {
@@ -38,7 +38,7 @@ describe('restore() keeps two conversations sharing one entrance', () => {
     return src
   }
 
-  it('keeps both pairs Conversing, releases them without manufacturing a conversation, and blocks the original partners', () => {
+  it('keeps both pairs Conversing on their saved timers, releases them without manufacturing a conversation, and blocks the original partners', () => {
     const src = stageTwoPairs()
     const snap: any = src.snapshot()
     expect(snap.convPairs).toHaveLength(2)
@@ -46,11 +46,16 @@ describe('restore() keeps two conversations sharing one entrance', () => {
     e.restore(snap)
     const [a2, b2, c2, d2] = e.agents
     expect([a2, b2, c2, d2].map(x => x.state)).toEqual(['Conversing', 'Conversing', 'Conversing', 'Conversing'])
-    drive(e, 3) // the guard releases both cut-short pairs; the 5-minute break prevents any re-pairing
+    // Park everyone else so the wait for the saved timers measures
+    // these two conversations, not a passer-by's.
+    for (const o of e.agents.slice(4)) o.paused = true
+    drive(e, 3) // still talking: the load resumed both timers, not split them
+    expect([a2, b2, c2, d2].map(x => x.state)).toEqual(['Conversing', 'Conversing', 'Conversing', 'Conversing'])
+    drive(e, 8) // past the 10-minute timers; the 5-minute break prevents any re-pairing
     expect([a2, b2, c2, d2].map(x => x.state)).toEqual(['Idle', 'Idle', 'Idle', 'Idle'])
     expect(e.interactions).toBe(snap.interactions)
     stageSocial(e, a2); stageSocial(e, b2); (e as any).arrive(a2)
-    expect(a2.state).toBe('Socializing') // blocked: the load split the original partners
+    expect(a2.state).toBe('Socializing') // blocked: the original partners just split
     expect(b2.state).toBe('Socializing')
   })
 

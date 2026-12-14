@@ -1,11 +1,15 @@
 import Dexie, { type Table } from 'dexie'
 import { z } from 'zod'
 export const WorldSchema = z.object({ agents: z.array(z.any()), memories: z.array(z.any()), events: z.array(z.any()), tick: z.number(), simMinutes: z.number(), seed: z.number(), completed: z.number(), interactions: z.number(),
-  // Pairs mid-conversation when saved, and the per-pair no-repeat
-  // windows. Both are needed so a load does not silently drop the
-  // 30-minute window that stops a just-finished pair re-forming.
-  // Optional so saves from before these fields still load.
-  convPairs: z.array(z.tuple([z.string(), z.string()])).optional(),
+  // Pairs mid-conversation when saved, with the minute the
+  // conversation ends, and the per-pair no-repeat windows. The
+  // expiry is needed so a load resumes the conversation instead of
+  // ending it on the first tick; the windows stop a just-finished
+  // pair re-forming. Optional so saves from before these fields
+  // still load, and the two-element tuple keeps saves from before
+  // the expiry was recorded loading too (their pairs split at load,
+  // as they always did).
+  convPairs: z.array(z.union([z.tuple([z.string(), z.string()]), z.tuple([z.string(), z.string(), z.number()])])).optional(),
   lastTalk: z.array(z.tuple([z.string(), z.array(z.tuple([z.string(), z.number()]))])).optional(),
   // When each agent last finished a Socializing activity (simMinutes).
   // Optional so saves from before this field still load.

@@ -46,7 +46,7 @@ const stagePair = (e: SimEngine, paused: boolean) => {
 }
 
 describe('a paused agent is never paired into a conversation', () => {
-  it('a paused Conversing agent whose conversation timers were cleared by a load is released instead of standing Conversing forever', () => {
+  it('a paused Conversing agent restored from a save is released when its timer expires instead of standing Conversing forever', () => {
     const e = new SimEngine(42)
     drive(e, 5)
     const { a, b } = stagePair(e, false)
@@ -54,18 +54,18 @@ describe('a paused agent is never paired into a conversation', () => {
     e.step(1, acc)
     expect(a.state).toBe('Conversing')
     expect(b.state).toBe('Conversing')
-    // The user pauses A mid-conversation, then loads a save: restore()
-    // clears the live conv timers, so A is Conversing with no conv entry.
-    // The release guard never ran for a paused agent — step() skips them
-    // entirely — so A stood Conversing, bouncing in place, until the user
-    // resumed it, long after B had moved on (a chaos probe held it for
-    // 500+ sim-minutes on seed 777).
+    // The user pauses A mid-conversation, then loads a save: the saved
+    // timer resumes with the pair, but the release guard never ran for
+    // a paused agent — step() skips them entirely — so A stood
+    // Conversing, bouncing in place, until the user resumed it, long
+    // after B had moved on (a chaos probe held it for 500+ sim-minutes
+    // on seed 777).
     a.paused = true
     e.restore(JSON.parse(JSON.stringify(e.snapshot())))
     const reloaded = e.agents.find(x => x.id === a.id)!
     expect(reloaded.state).toBe('Conversing')
     expect(reloaded.paused).toBe(true)
-    expect((e as any).conv.has(reloaded.id)).toBe(false)
+    expect((e as any).conv.has(reloaded.id)).toBe(true)
     drive(e, 600)
     expect(reloaded.state).not.toBe('Conversing')
     expect(reloaded.state).toBe('Idle')
