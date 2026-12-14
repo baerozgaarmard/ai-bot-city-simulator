@@ -430,7 +430,26 @@ export class SimEngine {
     candidates.push(['Eat', this.locById(a.hunger > 50 ? 'restaurant' : 'cafe'), 'Eating', 'Eating', 30, a.hunger * 1.2 + (hour === 12 || hour === 19 ? 20 : 0) + (a.hunger >= 80 || (a.mood < 50 && a.hunger >= 55) ? 40 : 0)])
     candidates.push(['Rest', this.locById('residential'), 'Resting', 'Resting at home', 60, (100 - a.energy) * 1.1 + (a.energy <= 10 ? 40 : a.mood < 50 && a.energy <= 40 ? 60 : 0)])
     candidates.push(['Sleep', this.locById('residential'), 'Sleeping', 'Sleeping', 120, (hour >= 22 || hour < 6 ? 90 : 0) + (100 - a.energy) * 0.4 + ((hour >= 22 || hour < 6) && a.mood < 50 && a.energy <= 50 ? 30 : 0)])
-    candidates.push(['Socialize', this.locById(this.rng() > 0.5 ? 'park' : 'cafe'), 'Socializing', 'Socializing', 40, a.personality.sociability * 0.8 + (a.mood < 50 ? 20 : 0) + Math.min(45, (this.simMinutes - (this.lastSocial.get(a.id) ?? this.simMinutes)) / 60)])
+    // Social time satiates as well as loneliness accrues: the bonus
+    // below is the loneliness term (see lastSocial) minus a satiation
+    // penalty of 12 right after an outing, decaying to 0 over six
+    // hours. Without it Socialize's floor at sociability 100 (the
+    // inspector slider's maximum) is 80, above Work's daytime maximum
+    // for routine <= 33 and Shop's maximum for curiosity <= 43 — so
+    // dragging Diana's (routine 30) or Tara's (25) slider to 100
+    // meant they never worked again (0 Working minutes in 30k-minute
+    // probes, against ~7,500 for a typical agent), and Ethan, Ian,
+    // Leo and Sam (curiosity 30-40) never shopped, the same dead-goal
+    // failure the loneliness/shopping/commuting bonuses fixed at seed
+    // traits, reopened by the one trait the user can change. Right
+    // after an outing the floor drops to 68, below those maxima, so
+    // work and shopping win the next spare hours; six hours later
+    // the penalty is gone and the loneliness term rules as before.
+    // A flat -12 for twelve hours also fixed it but halved the
+    // city's conversations (574 -> 318 in 30k minutes on seed 42);
+    // the six-hour decay keeps them at 544.
+    const socialHours = (this.simMinutes - (this.lastSocial.get(a.id) ?? this.simMinutes)) / 60
+    candidates.push(['Socialize', this.locById(this.rng() > 0.5 ? 'park' : 'cafe'), 'Socializing', 'Socializing', 40, a.personality.sociability * 0.8 + (a.mood < 50 ? 20 : 0) + Math.min(45, socialHours) - 12 * Math.max(0, 1 - socialHours / 6)])
     // Shop used to score 25 + curiosity * 0.2 (29-44), below every other
     // goal's floor — Work is 70+ in the day, Sleep 90+ at night, Rest up
     // to 110, Eat up to 160, Socialize up to 88 — so it could only win
