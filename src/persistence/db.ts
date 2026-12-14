@@ -15,7 +15,11 @@ export const WorldSchema = z.object({ agents: z.array(z.any()), memories: z.arra
   lastShop: z.array(z.tuple([z.string(), z.number()])).optional(),
   // When each agent last finished a Commuting activity (simMinutes).
   // Optional so saves from before this field still load.
-  lastCommute: z.array(z.tuple([z.string(), z.number()])).optional() })
+  lastCommute: z.array(z.tuple([z.string(), z.number()])).optional(),
+  // The RNG's sequence position when saved, so a load continues the
+  // saved world's random choices instead of the receiving engine's.
+  // Optional so saves from before this field still load.
+  rngState: z.number().optional() })
 export type WorldSnapshot = z.infer<typeof WorldSchema>
 class CityDB extends Dexie { worlds!: Table<{ id: string; savedAt: number; data: unknown }, string>; constructor() { super('ai-bot-city'); this.version(1).stores({ worlds: 'id,savedAt' }) } }
 export const db = new CityDB()

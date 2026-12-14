@@ -203,7 +203,7 @@ const nid = (p: string) => `${p}-${++uid}-${Date.now().toString(36)}`
 
 export class SimEngine {
   agents: Agent[] = []; memories: Memory[] = []; events: SimEvent[] = []
-  tick = 0; simMinutes = 8 * 60; seed: number; rng: () => number
+  tick = 0; simMinutes = 8 * 60; seed: number; rng: ReturnType<typeof mulberry32>
   completed = 0; interactions = 0; paused = false; speed = 1
   private grid = walkableGrid(); private conv = new Map<string, { other: string; until: number }>()
   private lastTalk = new Map<string, Map<string, number>>()
@@ -1108,7 +1108,13 @@ export class SimEngine {
     // 20k-minute probe). Keep referenced events alongside the newest 200.
     const referenced = new Set(this.memories.map(m => m.sourceEventId))
     const events = this.events.filter((ev, i) => i < 200 || referenced.has(ev.id))
-    return JSON.parse(JSON.stringify({ agents: this.agents, memories: this.memories, events, tick: this.tick, simMinutes: this.simMinutes, seed: this.seed, completed: this.completed, interactions: this.interactions, convPairs, lastTalk, lastSocial, lastShop, lastCommute }))
+    // The RNG's sequence position travels with the world, like the
+    // clocks above: the seed alone only reproduces the world from its
+    // start, so a load used to continue with whatever sequence the
+    // receiving engine happened to be on — the same save loaded twice
+    // (or loaded instead of played on) diverged, because pickGoal's
+    // park/cafe split and addAgent's colour draw from this stream.
+    return JSON.parse(JSON.stringify({ agents: this.agents, memories: this.memories, events, tick: this.tick, simMinutes: this.simMinutes, seed: this.seed, rngState: this.rng.state(), completed: this.completed, interactions: this.interactions, convPairs, lastTalk, lastSocial, lastShop, lastCommute }))
   }
   restore(s: any) {
     // A corrupt or hand-edited save must be rejected BEFORE it replaces
@@ -2463,10 +2469,14 @@ export class SimEngine {
     // The seed is part of the snapshot (and required by WorldSchema), so
     // loading a save must restore it: without this the engine kept its
     // constructor seed (20261028 by default), and a save made after the
-    // load wrote that seed against a different world's state. The live
-    // rng stream itself is not reset — the snapshot records no draw
-    // count, so re-creating it would replay the sequence from the start.
+    // load wrote that seed against a different world's state. The rng
+    // stream resumes at the saved sequence position (rngState) for the
+    // same reason: without it a load continued with the receiving
+    // engine's sequence and the same save diverged from itself. A save
+    // from before rngState existed keeps the live stream, as it always
+    // did — re-creating it from the seed would replay from the start.
     if (typeof s.seed === 'number') this.seed = s.seed
+    if (Number.isInteger(s.rngState) && s.rngState >= 0 && s.rngState <= 0xffffffff) this.rng.setState(s.rngState)
     // Clear live conversation timers: they are not part of the snapshot,
     // and a stale entry from the pre-load session would outlive the load
     // — its `until` is on the old timeline, so a restored Conversing
