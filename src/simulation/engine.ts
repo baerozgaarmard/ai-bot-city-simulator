@@ -168,12 +168,22 @@ const DURATION_FOR_TARGET_STATE: Record<string, number> = { Working: 90, Eating:
 // for the one role with two workplaces (Student: Charlie works at the
 // park, Yusuf at the cafe); a role the seed table never uses falls
 // back to the office.
-const WORKPLACE_BY_ROLE: Record<string, string> = {}
+// Null-prototype maps: roles are free text from the Add Agent form,
+// so a role naming an Object.prototype member must miss these
+// lookups, not read back the inherited value — 'Constructor'
+// lowercases to 'constructor' and canonicalRole stored the Object
+// constructor function itself as the agent's role (sprite rendering
+// threw on it, and snapshot()'s JSON round-trip dropped it, so the
+// saved world refused to load), while 'toString' kept its spelling
+// but got the inherited function as its workplace and the first
+// decision tick threw on the undefined location. restore() already
+// rejects prototype-member agent ids for the same reason.
+const WORKPLACE_BY_ROLE: Record<string, string> = Object.create(null)
 for (const [, role, , , , , , work] of SEED_AGENTS) WORKPLACE_BY_ROLE[role] ??= work
 // Every workplace the seed table gives a role, for restore(): Student
 // legitimately has two (Charlie park, Yusuf cafe), so a restored
 // Student may keep either, while every other role has exactly one.
-const WORKPLACES_BY_ROLE: Record<string, string[]> = {}
+const WORKPLACES_BY_ROLE: Record<string, string[]> = Object.create(null)
 for (const [, role, , , , , , work] of SEED_AGENTS) { const list = WORKPLACES_BY_ROLE[role] ??= []; if (!list.includes(work)) list.push(work) }
 
 // Role spellings are matched case-insensitively: the Add Agent form
@@ -184,7 +194,7 @@ for (const [, role, , , , , , work] of SEED_AGENTS) { const list = WORKPLACES_BY
 // The canonical seed spelling is what gets stored, so the registry,
 // role filter and sprite all agree; a genuinely unknown role keeps
 // the typed spelling and the office fallback.
-const ROLE_BY_LOWER: Record<string, string> = {}
+const ROLE_BY_LOWER: Record<string, string> = Object.create(null)
 for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCase()] = role
 const canonicalRole = (role: string) => ROLE_BY_LOWER[role.trim().toLowerCase()] ?? role.trim()
 

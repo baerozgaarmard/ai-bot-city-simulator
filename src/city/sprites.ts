@@ -47,7 +47,12 @@ export const SKIN_TONES = ['#ffdbac', '#f0c8a0', '#c68642', '#8d5524']
 export const HAIR_COLORS = ['#111827', '#78350f', '#d97706', '#b91c1c', '#9ca3af']
 export const HAIR_STYLES = ['short', 'bob', 'bun', 'bald', 'long', 'ponytail', 'curly'] as const
 export function paletteFor(role: string): RolePalette {
-  if (ROLE_PALETTES[role]) return ROLE_PALETTES[role]
+  // Own-property check, not truthiness: roles are free text, and
+  // ROLE_PALETTES['constructor'] is the inherited Object constructor
+  // — truthy, but not a palette — so an agent whose occupation is
+  // 'Constructor' crashed shadeHex on the function's undefined top
+  // instead of getting the hashed fallback below.
+  if (Object.prototype.hasOwnProperty.call(ROLE_PALETTES, role)) return ROLE_PALETTES[role]
   const keys = Object.keys(ROLE_PALETTES); let h = 0; for (const c of role) h = (h * 31 + c.charCodeAt(0)) % keys.length
   return ROLE_PALETTES[keys[h]]
 }
