@@ -19,6 +19,7 @@ export default function App() {
   const [formError, setFormError] = useState('')
   const sel = selectedAgent()
   const agents = engine.agents
+  const agentName = (id: string) => agents.find(a => a.id === id)?.name ?? id
   const filtered = useMemo(() => agents.filter(a => (!ui.search || a.name.toLowerCase().includes(ui.search.toLowerCase())) && (ui.roleFilter === 'All' || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
   const metrics = useMemo(() => ({ total: agents.length, active: agents.filter(a => !['Idle', 'Resting', 'Sleeping'].includes(a.state)).length, idle: agents.filter(a => ['Idle', 'Resting', 'Sleeping'].includes(a.state)).length, interactions: engine.interactions, avgEnergy: Math.round(agents.reduce((s, a) => s + a.energy, 0) / Math.max(1, agents.length)), avgMood: Math.round(agents.reduce((s, a) => s + a.mood, 0) / Math.max(1, agents.length)), completed: engine.completed, events: engine.events.length, memories: engine.memories.length, tickRate: 'measured in ticks — see tick counter' }), [agents, ui.tick, ui.rev])
   const consoleEvents = useMemo(() => engine.events.filter(e => (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && (!ui.consoleSearch || e.message.toLowerCase().includes(ui.consoleSearch.toLowerCase()))).slice(0, ui.logDensity === 'low' ? 50 : ui.logDensity === 'high' ? 300 : 150), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.logDensity])
@@ -103,7 +104,19 @@ export default function App() {
             <div className="flex-1 overflow-auto p-4">
               {ui.view === 'Agents' && <div><h2 className="text-xl font-bold mb-3">Agents</h2>{agents.map(a => <p key={a.id} className="py-1 border-b border-gray-800">{a.name} — {a.role} — {a.state} at ({Math.round(a.pos.x)}, {Math.round(a.pos.y)}) — {a.goal}</p>)}</div>}
               {ui.view === 'Locations' && <div><h2 className="text-xl font-bold mb-3">Locations</h2>{LOCATIONS.map(l => <div key={l.id} className="py-2 border-b border-gray-800 flex justify-between"><span>{l.name} ({l.type}) — entrance ({l.entrance.x}, {l.entrance.y}) — actions: {l.actions.join(', ')}</span><button className="px-2 py-1 bg-gray-800 rounded" onClick={() => { ui.set({ view: 'City' }); focusLocation(l.id) }}>Focus in City</button></div>)}</div>}
-              {ui.view === 'Memories' && <div><h2 className="text-xl font-bold mb-3">Memories</h2><input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 mb-3" placeholder="Search memories…" value={ui.memorySearch} onChange={e => ui.set({ memorySearch: e.target.value })} />{engine.memories.filter(m => !ui.memorySearch || m.summary.toLowerCase().includes(ui.memorySearch.toLowerCase())).slice(0, 200).map(m => <p key={m.id} className="py-1 border-b border-gray-800 text-sm">[{m.type}] tick {m.tick}: {m.summary} — importance {m.importance}. Relevance: {engine.relevanceWhy(m)}</p>)}</div>}
+              {/* A memory row must name its owner, and search must match
+                  the owner and participants, not just the summary:
+                  tryPair's relationship summary names only the other
+                  party ("Relationship with Bob improved…"), so the
+                  summary-only search missed exactly half of every
+                  agent's own memories — all of their relationship
+                  rows — while returning the partner's mirror rows,
+                  and the row itself never said whose memory it was,
+                  so a hit for "Alice" read "Relationship with Alice
+                  improved…" with no way to tell it was Bob's. The
+                  episodic summary names both parties, which is why
+                  only the relationship half went missing. */}
+              {ui.view === 'Memories' && <div><h2 className="text-xl font-bold mb-3">Memories</h2><input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 mb-3" placeholder="Search memories…" value={ui.memorySearch} onChange={e => ui.set({ memorySearch: e.target.value })} />{engine.memories.filter(m => { const q = ui.memorySearch.toLowerCase(); return !q || m.summary.toLowerCase().includes(q) || agentName(m.ownerId).toLowerCase().includes(q) || m.agentIds.some(id => agentName(id).toLowerCase().includes(q)) }).slice(0, 200).map(m => <p key={m.id} className="py-1 border-b border-gray-800 text-sm">[{m.type}] tick {m.tick}: {agentName(m.ownerId)} — {m.summary} — importance {m.importance}. Relevance: {engine.relevanceWhy(m)}</p>)}</div>}
               {ui.view === 'Event Log' && <div><h2 className="text-xl font-bold mb-3">Event Log</h2>{engine.events.map(e => <p key={e.id} className="py-1 border-b border-gray-800 text-sm font-mono">[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}</div>}
               {ui.view === 'Settings' && <div className="space-y-3"><h2 className="text-xl font-bold">Settings</h2>
                 <label className="flex gap-2"><input type="checkbox" checked={ui.showThoughts} onChange={e => ui.set({ showThoughts: e.target.checked })} /> Thought labels</label>
@@ -143,12 +156,17 @@ export default function App() {
             {(['energy', 'hunger', 'mood', 'sociability', 'confidence'] as const).map(k => <p key={k} className="text-sm capitalize">{k}: {Math.round(sel[k])}%</p>)}
             <div className="flex flex-wrap gap-2 mt-3">
               <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { ui.set({ view: 'City' }); focusAgent(sel.id) }}>Follow in City</button>
-              <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => ui.set({ view: 'Memories' })}>View Memories</button>
+              {/* View Memories opens the Memories view filtered to this
+                  agent: it used to switch views only, leaving whatever
+                  search was already there (or none), so the button in
+                  Alice's inspector showed the whole city's memories —
+                  or a stale search for someone else — instead of hers. */}
+              <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => ui.set({ view: 'Memories', memorySearch: sel.name })}>View Memories</button>
               <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { sel.paused = !sel.paused; ui.sync() }}>{sel.paused ? 'Resume Agent' : 'Pause Agent'}</button>
               <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { engine.resetAgent(sel.id); ui.sync() }}>Reset Agent</button>
             </div>
             <h3 className="font-semibold mt-4">Relationships</h3>
-            {Object.entries(sel.relationships).length === 0 ? <p className="text-sm text-gray-400">No relationships yet — talk to someone in the park or cafe.</p> : Object.entries(sel.relationships).map(([id, v]) => <p key={id} className="text-sm">{engine.agents.find(a => a.id === id)?.name ?? id}: {v}/100</p>)}
+            {Object.entries(sel.relationships).length === 0 ? <p className="text-sm text-gray-400">No relationships yet — talk to someone in the park or cafe.</p> : Object.entries(sel.relationships).map(([id, v]) => <p key={id} className="text-sm">{agentName(id)}: {v}/100</p>)}
             <h3 className="font-semibold mt-4">Recent Memories</h3>
             {engine.memories.filter(m => m.ownerId === sel.id).slice(0, 5).map(m => <p key={m.id} className="text-sm py-1 border-b border-gray-800">{m.summary}</p>)}
             <h3 className="font-semibold mt-4">Recent Actions</h3>
