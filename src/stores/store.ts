@@ -26,7 +26,15 @@ export const useUI = create<UIState>((set) => ({
   // registry for 2-5s (longer on a slow frame loop), looking like the
   // add had silently failed. rev changes on every sync, so the memos
   // recompute after any action that calls sync().
-  tick: 0, rev: 0, selectedId: null, view: 'City', paused: false, speed: 1,
+  // The initial selection names the first agent, the one the
+  // inspector opens on: selectedId used to start null and
+  // selectedAgent() fell back to agents[0] for the inspector only,
+  // while the registry highlight, the city selection ring and path
+  // visualization all read ui.selectedId directly — so Alice was
+  // inspected but highlighted nowhere, ringless in the city, and
+  // pathless with Path visualization on, until the user clicked her
+  // registry row for no apparent reason.
+  tick: 0, rev: 0, selectedId: engine.agents[0]?.id ?? null, view: 'City', paused: false, speed: 1,
   showThoughts: true, showPaths: false, showLocationLabels: false, logDensity: 'normal', leftCollapsed: narrowAtLoad(), rightCollapsed: narrowAtLoad(), consoleCollapsed: false,
   search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', clearedEvents: new Set<string>(),
   set: (p) => set(p), sync: () => set((s) => ({ tick: engine.tick, rev: s.rev + 1 })), select: (id) => set({ selectedId: id }),
