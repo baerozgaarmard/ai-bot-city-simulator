@@ -86,7 +86,10 @@ describe('co-located stationary agents', () => {
     // label-sprite-coverage.test.ts).
     expect(update).toMatch(/o\.label\.setPosition\(lg\.lx, lg\.ly\)/)
     expect(update).toMatch(/o\.label\.setDepth\(lg\.depth\)/)
-    // Walking agents are excluded from the stationary groups.
-    expect(update).toMatch(/if \(a\.path\.length\) continue/)
+    // Walking agents are in the tile groups too — same-tick walkers
+    // move in exact lockstep (see co-located-walking-agents.test.ts),
+    // so excluding them stacked whole walking groups on one sprite.
+    expect(update).toMatch(/const tileGroups = new Map/)
+    expect(update).not.toMatch(/if \(a\.path\.length\) continue/)
   })
 })

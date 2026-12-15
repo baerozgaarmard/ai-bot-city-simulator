@@ -212,7 +212,7 @@ export function spritePixelOpaque(rows: string[], x: number, y: number): boolean
   const ch = rows[Math.floor(y / 2)]?.[Math.floor(x / 2)]
   return ch !== undefined && ch !== '.'
 }
-// Screen offset for one stationary agent among `count` sharing a tile.
+// Screen offset for one agent among `count` sharing a tile.
 // Every activity stands the agent exactly on its location's entrance
 // tile, so co-located agents — office workers on shift, sleepers at
 // home, a conversing pair, the 8am bus queue — all rendered at the
@@ -230,7 +230,7 @@ export function tileSlotOffset(slot: number, count: number): { dx: number; dy: n
   const stepY = rows === 1 ? 0 : Math.min(11, 32 / (rows - 1))
   return { dx: (slot % cols - (cols - 1) / 2) * stepX, dy: (Math.floor(slot / cols) - (rows - 1) / 2) * stepY }
 }
-// Screen offset for one stationary agent's name label among `count`
+// Screen offset for one agent's name label among `count`
 // sharing a tile. Labels used to sit at the sprite's slot position
 // (tileSlotOffset: at most 22px apart horizontally, 11px vertically),
 // but a label is a two-line text block ~55-80px wide and ~26px tall

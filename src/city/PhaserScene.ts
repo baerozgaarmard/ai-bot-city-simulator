@@ -414,22 +414,31 @@ export class PhaserScene extends Phaser.Scene {
       }
       if (ui.selectedId === id) this.pathG?.clear()
     }
-    // Stationary agents sharing a tile get distinct screen offsets
-    // (see tileSlotOffset): activities stand every agent exactly on
-    // its entrance tile, so without this the office shift, the bus
-    // queue and every conversing pair rendered as one sprite hiding
-    // the rest. Walking agents keep their exact position — they only
-    // share a tile in passing. Slots sort by agent id so the layout
-    // is stable frame to frame.
+    // Agents sharing a tile get distinct screen offsets (see
+    // tileSlotOffset): activities stand every agent exactly on its
+    // entrance tile, so without this the office shift, the bus queue
+    // and every conversing pair rendered as one sprite hiding the
+    // rest. Walking agents belong in the groups too: the old code
+    // excluded them on the assumption they only share a tile in
+    // passing, but agents who start the same walk on the same tick
+    // — same origin, same destination, same speed — move in exact
+    // lockstep for the whole walk. At spawn all 24 agents split
+    // into two such groups (18 commuting to the bus stop, 6
+    // shopping), and in a 20k-minute probe on three seeds
+    // 13.5-14.2% of walking
+    // agent-minutes were spent at a position another walking agent
+    // occupied exactly, in groups of up to 18 — one sprite and one
+    // name label hiding the rest of the group, and only the top
+    // sprite clickable. Slots sort by agent id so the layout is
+    // stable frame to frame.
     const slotOffsets = new Map<string, { dx: number; dy: number }>()
-    const stationaryGroups = new Map<string, string[]>()
+    const tileGroups = new Map<string, string[]>()
     for (const a of engine.agents) {
-      if (a.path.length) continue
       const k = `${Math.round(a.pos.x)},${Math.round(a.pos.y)}`
-      const group = stationaryGroups.get(k) ?? []
-      group.push(a.id); stationaryGroups.set(k, group)
+      const group = tileGroups.get(k) ?? []
+      group.push(a.id); tileGroups.set(k, group)
     }
-    for (const group of stationaryGroups.values()) {
+    for (const group of tileGroups.values()) {
       group.sort()
       group.forEach((id, slot) => slotOffsets.set(id, tileSlotOffset(slot, group.length)))
     }
@@ -448,7 +457,7 @@ export class PhaserScene extends Phaser.Scene {
     // own gy with a centred grid let southern label rows descend
     // into the sprite band and cover heads and torsos (72% of
     // stationary group-minutes in a 20k-minute probe, up to 74%
-    // of one sprite). A lone or walking agent anchors to itself.
+    // of one sprite). A lone agent anchors to itself.
     // A label can still land on a neighbouring entrance's sprite
     // — the residential label stack reaches the shop entrance
     // 80px north — so a label whose rect overlaps a sprite rect
@@ -466,7 +475,7 @@ export class PhaserScene extends Phaser.Scene {
     for (const a of engine.agents) { this.ensureAgent(a.id); this.agentObjs.get(a.id)!.label.setText(ui.showThoughts ? `${a.name}\n${a.state}${a.paused ? ' · Paused' : ''}` : `${a.name}${a.paused ? ' · Paused' : ''}`) }
     const spriteGeom = engine.agents.map(a => { const p = iso(a.pos.x, a.pos.y); const so = slotOffsets.get(a.id) ?? { dx: 0, dy: 0 }; return { id: a.id, gx: p.sx + so.dx, gy: p.sy + so.dy } })
     const geomById = new Map(spriteGeom.map(s => [s.id, s]))
-    for (const group of stationaryGroups.values()) {
+    for (const group of tileGroups.values()) {
       if (group.length < 2) continue
       const maxW = Math.max(...group.map(id => this.agentObjs.get(id)!.label.width))
       const maxH = Math.max(...group.map(id => this.agentObjs.get(id)!.label.height))
@@ -539,7 +548,11 @@ export class PhaserScene extends Phaser.Scene {
         // Depth from the whole route, not the agent's tile (see
         // pathLineDepth): at agent sy + 0.4 the line rendered under
         // every ground tile south of the agent and disappeared.
-        this.pathG.clear(); this.pathG.lineStyle(2, 0xfacc15, 0.9); this.pathG.setDepth(pathLineDepth([sy, ...a.path.map(p => iso(p.x, p.y).sy)])); this.pathG.beginPath(); this.pathG.moveTo(sx, sy)
+        // Start at the sprite's feet (gx, gy), not the bare tile
+        // centre: a selected agent walking in a lockstep group is
+        // slot-offset from its exact position, and the line used to
+        // start beside the sprite it belongs to.
+        this.pathG.clear(); this.pathG.lineStyle(2, 0xfacc15, 0.9); this.pathG.setDepth(pathLineDepth([sy, ...a.path.map(p => iso(p.x, p.y).sy)])); this.pathG.beginPath(); this.pathG.moveTo(gx, gy)
         for (const p of a.path) { const pp = iso(p.x, p.y); this.pathG.lineTo(pp.sx, pp.sy) } this.pathG.strokePath()
       } else if (this.pathG && ui.selectedId === a.id) { this.pathG.clear() }
     }
