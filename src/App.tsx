@@ -21,7 +21,10 @@ export default function App() {
   const agents = engine.agents
   const agentName = (id: string) => agents.find(a => a.id === id)?.name ?? id
   const filtered = useMemo(() => agents.filter(a => (!ui.search || a.name.toLowerCase().includes(ui.search.toLowerCase())) && (ui.roleFilter === 'All' || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
-  const metrics = useMemo(() => ({ total: agents.length, active: agents.filter(a => !['Idle', 'Resting', 'Sleeping'].includes(a.state)).length, idle: agents.filter(a => ['Idle', 'Resting', 'Sleeping'].includes(a.state)).length, interactions: engine.interactions, avgEnergy: Math.round(agents.reduce((s, a) => s + a.energy, 0) / Math.max(1, agents.length)), avgMood: Math.round(agents.reduce((s, a) => s + a.mood, 0) / Math.max(1, agents.length)), completed: engine.completed, events: engine.events.length, memories: engine.memories.length, tickRate: 'measured in ticks — see tick counter' }), [agents, ui.tick, ui.rev])
+  // Paused agents partition first: a paused Working agent is frozen,
+  // not active, and counting it as Active (or Idle) hid the pause in
+  // the one summary that should show it.
+  const metrics = useMemo(() => ({ total: agents.length, active: agents.filter(a => !a.paused && !['Idle', 'Resting', 'Sleeping'].includes(a.state)).length, idle: agents.filter(a => !a.paused && ['Idle', 'Resting', 'Sleeping'].includes(a.state)).length, paused: agents.filter(a => a.paused).length, interactions: engine.interactions, avgEnergy: Math.round(agents.reduce((s, a) => s + a.energy, 0) / Math.max(1, agents.length)), avgMood: Math.round(agents.reduce((s, a) => s + a.mood, 0) / Math.max(1, agents.length)), completed: engine.completed, events: engine.events.length, memories: engine.memories.length, tickRate: 'measured in ticks — see tick counter' }), [agents, ui.tick, ui.rev])
   const consoleEvents = useMemo(() => engine.events.filter(e => (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && (!ui.consoleSearch || e.message.toLowerCase().includes(ui.consoleSearch.toLowerCase()))).slice(0, ui.logDensity === 'low' ? 50 : ui.logDensity === 'high' ? 300 : 150), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.logDensity])
   const submitAdd = () => {
     if (!form.name.trim()) { setFormError('Name is required.'); return }
@@ -96,12 +99,12 @@ export default function App() {
               </div>
             </div>
             <div className="flex-1 overflow-auto p-2 space-y-1">
-              {filtered.map(a => <button key={a.id} onClick={() => ui.select(a.id)} className={`w-full text-left p-2 rounded flex items-center gap-2 ${ui.selectedId === a.id ? 'bg-gray-800 ring-1 ring-emerald-500' : 'hover:bg-gray-900'}`}><AgentAvatar role={a.role} index={agents.indexOf(a)} size={24} /><span className="flex-1 min-w-0"><span className="block truncate font-medium">{a.name}</span><span className="block truncate text-xs text-gray-400">{a.role} · {a.state}</span></span><span className={`w-2 h-2 rounded-full ${a.state === 'Idle' ? 'bg-amber-400' : 'bg-emerald-400'}`} title={a.state} /></button>)}
+              {filtered.map(a => <button key={a.id} onClick={() => ui.select(a.id)} className={`w-full text-left p-2 rounded flex items-center gap-2 ${ui.selectedId === a.id ? 'bg-gray-800 ring-1 ring-emerald-500' : 'hover:bg-gray-900'}`}><AgentAvatar role={a.role} index={agents.indexOf(a)} size={24} /><span className="flex-1 min-w-0"><span className="block truncate font-medium">{a.name}</span><span className="block truncate text-xs text-gray-400">{a.role} · {a.state}{a.paused ? ' · Paused' : ''}</span></span><span className={`w-2 h-2 rounded-full ${a.paused ? 'bg-gray-500' : a.state === 'Idle' ? 'bg-amber-400' : 'bg-emerald-400'}`} title={a.paused ? `${a.state} (paused)` : a.state} /></button>)}
               {filtered.length === 0 && <p className="text-sm text-gray-400 p-2">No agents match this search/filter.</p>}
             </div>
             <div className="p-3 border-t border-gray-800 text-sm space-y-1">
               <h3 className="font-semibold">Metrics (from live state)</h3>
-              <p>Total: {metrics.total} · Active: {metrics.active} · Idle: {metrics.idle}</p>
+              <p>Total: {metrics.total} · Active: {metrics.active} · Idle: {metrics.idle} · Paused: {metrics.paused}</p>
               <p>Interactions: {metrics.interactions} · Completed: {metrics.completed}</p>
               <p>Avg energy: {metrics.avgEnergy}% · Avg mood: {metrics.avgMood}%</p>
               <p>Events: {metrics.events} · Memories: {metrics.memories}</p>
@@ -115,7 +118,7 @@ export default function App() {
           <div className={ui.view === 'City' ? 'flex-1 min-h-0' : 'invisible absolute inset-0 overflow-hidden'}><CityView /></div>
           {ui.view !== 'City' && (
             <div className="flex-1 overflow-auto p-4">
-              {ui.view === 'Agents' && <div><h2 className="text-xl font-bold mb-3">Agents</h2>{agents.map(a => <p key={a.id} className="py-1 border-b border-gray-800">{a.name} — {a.role} — {a.state} at ({Math.round(a.pos.x)}, {Math.round(a.pos.y)}) — {a.goal}</p>)}</div>}
+              {ui.view === 'Agents' && <div><h2 className="text-xl font-bold mb-3">Agents</h2>{agents.map(a => <p key={a.id} className="py-1 border-b border-gray-800">{a.name} — {a.role} — {a.state} at ({Math.round(a.pos.x)}, {Math.round(a.pos.y)}) — {a.goal}{a.paused ? ' · Paused' : ''}</p>)}</div>}
               {ui.view === 'Locations' && <div><h2 className="text-xl font-bold mb-3">Locations</h2>{LOCATIONS.map(l => <div key={l.id} className="py-2 border-b border-gray-800 flex justify-between"><span>{l.name} ({l.type}) — entrance ({l.entrance.x}, {l.entrance.y}) — actions: {l.actions.join(', ')}</span><button className="px-2 py-1 bg-gray-800 rounded" onClick={() => { ui.set({ view: 'City' }); focusLocation(l.id) }}>Focus in City</button></div>)}</div>}
               {/* A memory row must name its owner, and search must match
                   the owner and participants, not just the summary:
@@ -161,7 +164,7 @@ export default function App() {
         {!ui.rightCollapsed && sel && (
           <aside className="w-80 border-l border-gray-800 p-3 overflow-auto shrink-0">
             <div className="flex justify-between"><h2 className="font-semibold">Agent Inspector</h2><button className="text-xs underline" onClick={() => ui.set({ rightCollapsed: true })}>Collapse</button></div>
-            <div className="flex items-center gap-2 mt-2"><AgentAvatar role={sel.role} index={agents.indexOf(sel)} size={32} /><div><p className="font-bold">{sel.name}</p><p className="text-sm text-gray-400">{sel.role} · {sel.state}</p></div></div>
+            <div className="flex items-center gap-2 mt-2"><AgentAvatar role={sel.role} index={agents.indexOf(sel)} size={32} /><div><p className="font-bold">{sel.name}</p><p className="text-sm text-gray-400">{sel.role} · {sel.state}{sel.paused ? ' · Paused' : ''}</p></div></div>
             <p className="text-sm mt-3">Activity: {sel.activity}</p>
             <p className="text-sm">Position: ({Math.round(sel.pos.x)}, {Math.round(sel.pos.y)}) → Destination: {sel.dest ? `(${sel.dest.x}, ${sel.dest.y})` : '—'}</p>
             <p className="text-sm">Goal: {sel.goal} · Intention: {sel.intention}</p>

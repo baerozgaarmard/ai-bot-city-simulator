@@ -460,7 +460,10 @@ export class PhaserScene extends Phaser.Scene {
     // (55.2x73.6), origin at the feet.
     const labelOffsets = new Map<string, { dx: number; dy: number }>()
     const labelAnchorY = new Map<string, number>()
-    for (const a of engine.agents) { this.ensureAgent(a.id); this.agentObjs.get(a.id)!.label.setText(ui.showThoughts ? `${a.name}\n${a.state}` : a.name) }
+    // A paused agent's label says so in both modes: the sprite keeps
+    // blinking while step() skips the agent, so without this a frozen
+    // agent in the city looked exactly like a live one standing still.
+    for (const a of engine.agents) { this.ensureAgent(a.id); this.agentObjs.get(a.id)!.label.setText(ui.showThoughts ? `${a.name}\n${a.state}${a.paused ? ' · Paused' : ''}` : `${a.name}${a.paused ? ' · Paused' : ''}`) }
     const spriteGeom = engine.agents.map(a => { const p = iso(a.pos.x, a.pos.y); const so = slotOffsets.get(a.id) ?? { dx: 0, dy: 0 }; return { id: a.id, gx: p.sx + so.dx, gy: p.sy + so.dy } })
     const geomById = new Map(spriteGeom.map(s => [s.id, s]))
     for (const group of stationaryGroups.values()) {
