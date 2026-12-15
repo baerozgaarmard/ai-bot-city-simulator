@@ -23,7 +23,15 @@ export const WorldSchema = z.object({ agents: z.array(z.any()), memories: z.arra
   // The RNG's sequence position when saved, so a load continues the
   // saved world's random choices instead of the receiving engine's.
   // Optional so saves from before this field still load.
-  rngState: z.number().optional() })
+  rngState: z.number().optional(),
+  // Ids of events the user had cleared from the log when saved. The
+  // events themselves stay in the snapshot while a live memory links
+  // to them, so without this the load showed them all again and
+  // undid the clear. Optional so saves from before this field still
+  // load (with nothing cleared, as they always did). Declared here
+  // because zod strips unknown keys: undeclared, saveWorld would
+  // drop the ids before they reached IndexedDB.
+  clearedEventIds: z.array(z.string()).optional() })
 export type WorldSnapshot = z.infer<typeof WorldSchema>
 class CityDB extends Dexie { worlds!: Table<{ id: string; savedAt: number; data: unknown }, string>; constructor() { super('ai-bot-city'); this.version(1).stores({ worlds: 'id,savedAt' }) } }
 export const db = new CityDB()

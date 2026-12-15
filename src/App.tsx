@@ -66,7 +66,14 @@ export default function App() {
   // unhandled, no confirmation appeared, and the user clicked Save and
   // nothing happened, while the save had not worked at all. Load already
   // alerts on failure; Save must too.
-  const doSave = async () => { try { await saveWorld(engine.snapshot()); alert('World saved locally (IndexedDB).') } catch { alert('World could not be saved — browser storage is unavailable or blocked.') } }
+  // The cleared-event ids travel with the save: clearEvents() must keep
+  // the events live memories link to in engine.events, so snapshot()
+  // retains them (100 SOCIAL rows after 6,000 minutes) and only
+  // ui.clearedEvents hides them. That set used to live in the UI alone
+  // and doLoad reset it, so Clear -> Save -> Load brought every cleared
+  // conversation back into the console and Event Log — the clear the
+  // user made before saving was silently undone by loading that save.
+  const doSave = async () => { try { await saveWorld({ ...engine.snapshot(), clearedEventIds: [...ui.clearedEvents] }); alert('World saved locally (IndexedDB).') } catch { alert('World could not be saved — browser storage is unavailable or blocked.') } }
   // Load must reset the search/filter fields: they name agents, roles and
   // states of the world that was on screen, and restore() replaces that
   // world wholesale — so a search for an added agent ('Zed'), a role
@@ -78,7 +85,15 @@ export default function App() {
   // — and its filters — untouched. The selection is deliberately not
   // cleared: selectedAgent() already shows nothing for an id the loaded
   // world does not have, and keeps the selection when it does.
-  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } engine.restore(s); ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', clearedEvents: new Set<string>() }); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
+  // The cleared set comes from the save, not from the world being
+  // replaced and not reset to empty: resetting it resurrected the
+  // memory-linked events the user cleared before saving (see doSave),
+  // while keeping the current world's set would hide events in a save
+  // made before that clear. Ids restore() dropped are filtered out, so
+  // the set only ever names events the loaded world actually holds;
+  // saves from before the field existed load with nothing cleared, as
+  // they always did.
+  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } engine.restore(s); const liveEventIds = new Set(engine.events.map(e => e.id)); ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', clearedEvents: new Set((s.clearedEventIds ?? []).filter(id => liveEventIds.has(id))) }); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
   const doReset = () => { if (window.confirm('Reset the simulation? Unsaved progress will be discarded.')) { window.location.reload() } }
   return (
     <div className="h-dvh w-screen flex flex-col bg-[#0a0a0b] text-gray-100 overflow-hidden">

@@ -17,7 +17,10 @@ describe('load resets stale search/filters', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
     const load = src.slice(src.indexOf('const doLoad'), src.indexOf('const doReset'))
-    expect(load).toMatch(/engine\.restore\(s\); ui\.set\(\{ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', clearedEvents: new Set<string>\(\) \}\)/)
+    // clearedEvents is the one field not reset to empty: it comes from
+    // the save, or loading resurrects the events cleared before saving
+    // (see clear-events-persist.test.ts).
+    expect(load).toMatch(/engine\.restore\(s\); const liveEventIds = new Set\(engine\.events\.map\(e => e\.id\)\); ui\.set\(\{ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', clearedEvents: new Set\(\(s\.clearedEventIds \?\? \[\]\)\.filter\(id => liveEventIds\.has\(id\)\)\) \}\)/)
     // The reset runs after the restore, before the sync that repaints —
     // and only on the success path: a missing save returns early and a
     // failed restore throws, so neither reaches it.

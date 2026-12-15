@@ -47,8 +47,10 @@ describe('Clear actually clears the displayed log', () => {
     // Both log displays filter them out.
     expect(app).toMatch(/consoleEvents = useMemo\(\(\) => engine\.events\.filter\(e => !ui\.clearedEvents\.has\(e\.id\)/)
     expect(app).toMatch(/Event Log<\/h2>\{engine\.events\.filter\(e => !ui\.clearedEvents\.has\(e\.id\)\)\.map/)
-    // A load replaces the world, so the cleared set resets with the
-    // other view filters instead of hiding the loaded world's events.
-    expect(app).toMatch(/clearedEvents: new Set<string>\(\)/)
+    // A load replaces the world, so the cleared set comes from the
+    // save (see clear-events-persist) instead of the replaced world:
+    // resetting it to empty resurrected the events cleared before
+    // saving, keeping it would hide a pre-clear save's events.
+    expect(app).toMatch(/clearedEvents: new Set\(\(s\.clearedEventIds \?\? \[\]\)\.filter\(id => liveEventIds\.has\(id\)\)\)/)
   })
 })
