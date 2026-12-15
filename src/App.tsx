@@ -25,7 +25,16 @@ export default function App() {
   // not active, and counting it as Active (or Idle) hid the pause in
   // the one summary that should show it.
   const metrics = useMemo(() => ({ total: agents.length, active: agents.filter(a => !a.paused && !['Idle', 'Resting', 'Sleeping'].includes(a.state)).length, idle: agents.filter(a => !a.paused && ['Idle', 'Resting', 'Sleeping'].includes(a.state)).length, paused: agents.filter(a => a.paused).length, interactions: engine.interactions, avgEnergy: Math.round(agents.reduce((s, a) => s + a.energy, 0) / Math.max(1, agents.length)), avgMood: Math.round(agents.reduce((s, a) => s + a.mood, 0) / Math.max(1, agents.length)), completed: engine.completed, events: engine.events.length, memories: engine.memories.length, tickRate: 'measured in ticks — see tick counter' }), [agents, ui.tick, ui.rev])
-  const consoleEvents = useMemo(() => engine.events.filter(e => (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && (!ui.consoleSearch || e.message.toLowerCase().includes(ui.consoleSearch.toLowerCase()))).slice(0, ui.logDensity === 'low' ? 50 : ui.logDensity === 'high' ? 300 : 150), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.logDensity])
+  // Cleared events stay hidden here and in the Event Log view:
+  // clearEvents() must keep the events live memories link to in
+  // engine.events (dropping them dangles every memory's
+  // sourceEventId), so after a Clear the retained SOCIAL rows —
+  // 100 of them after 6,000 minutes, all inside the console's
+  // 150-row slice — were still on screen and Clear looked broken.
+  // The Clear button records the retained ids in ui.clearedEvents;
+  // both log displays filter them out, and events logged after the
+  // clear show normally.
+  const consoleEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id) && (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && (!ui.consoleSearch || e.message.toLowerCase().includes(ui.consoleSearch.toLowerCase()))).slice(0, ui.logDensity === 'low' ? 50 : ui.logDensity === 'high' ? 300 : 150), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.logDensity, ui.clearedEvents])
   const submitAdd = () => {
     if (!form.name.trim()) { setFormError('Name is required.'); return }
     if (agents.some(a => a.name.toLowerCase() === form.name.trim().toLowerCase())) { setFormError('An agent with that name already exists.'); return }
@@ -69,7 +78,7 @@ export default function App() {
   // — and its filters — untouched. The selection is deliberately not
   // cleared: selectedAgent() already shows nothing for an id the loaded
   // world does not have, and keeps the selection when it does.
-  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } engine.restore(s); ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '' }); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
+  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } engine.restore(s); ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', clearedEvents: new Set<string>() }); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
   const doReset = () => { if (window.confirm('Reset the simulation? Unsaved progress will be discarded.')) { window.location.reload() } }
   return (
     <div className="h-dvh w-screen flex flex-col bg-[#0a0a0b] text-gray-100 overflow-hidden">
@@ -133,7 +142,7 @@ export default function App() {
                   episodic summary names both parties, which is why
                   only the relationship half went missing. */}
               {ui.view === 'Memories' && <div><h2 className="text-xl font-bold mb-3">Memories</h2><input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 mb-3" placeholder="Search memories…" value={ui.memorySearch} onChange={e => ui.set({ memorySearch: e.target.value })} />{engine.memories.filter(m => { const q = ui.memorySearch.toLowerCase(); return !q || m.summary.toLowerCase().includes(q) || agentName(m.ownerId).toLowerCase().includes(q) || m.agentIds.some(id => agentName(id).toLowerCase().includes(q)) }).slice(0, 200).map(m => <p key={m.id} className="py-1 border-b border-gray-800 text-sm">[{m.type}] tick {m.tick}: {agentName(m.ownerId)} — {m.summary} — importance {m.importance}. Relevance: {engine.relevanceWhy(m)}</p>)}</div>}
-              {ui.view === 'Event Log' && <div><h2 className="text-xl font-bold mb-3">Event Log</h2>{engine.events.map(e => <p key={e.id} className="py-1 border-b border-gray-800 text-sm font-mono">[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}</div>}
+              {ui.view === 'Event Log' && <div><h2 className="text-xl font-bold mb-3">Event Log</h2>{engine.events.filter(e => !ui.clearedEvents.has(e.id)).map(e => <p key={e.id} className="py-1 border-b border-gray-800 text-sm font-mono">[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}</div>}
               {ui.view === 'Settings' && <div className="space-y-3"><h2 className="text-xl font-bold">Settings</h2>
                 <label className="flex gap-2"><input type="checkbox" checked={ui.showThoughts} onChange={e => ui.set({ showThoughts: e.target.checked })} /> Thought labels</label>
                 <label className="flex gap-2"><input type="checkbox" checked={ui.showPaths} onChange={e => ui.set({ showPaths: e.target.checked })} /> Path visualization</label>
@@ -151,7 +160,7 @@ export default function App() {
                 <input className="bg-gray-900 border border-gray-700 rounded px-2 py-0.5 text-sm flex-1" placeholder="Search events…" value={ui.consoleSearch} onChange={e => ui.set({ consoleSearch: e.target.value })} />
                 {/* Category options are the engine's emitted categories (EVENT_CATEGORIES), not a hardcoded list: the old list offered MEMORY and STATE, which no log() call ever produces, so either pick emptied the console permanently. */}
                 <select className="bg-gray-900 border border-gray-700 rounded text-sm" value={ui.consoleCategory} onChange={e => ui.set({ consoleCategory: e.target.value })}><option>All</option>{EVENT_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
-                <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => { engine.clearEvents(); ui.sync() }}>Clear</button>
+                <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => { engine.clearEvents(); ui.set({ clearedEvents: new Set(engine.events.map(e => e.id)) }); ui.sync() }}>Clear</button>
                 <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => ui.set({ consoleCollapsed: true })}>Collapse</button>
               </div>
               <div className="flex-1 overflow-auto px-3 py-1 font-mono text-xs">

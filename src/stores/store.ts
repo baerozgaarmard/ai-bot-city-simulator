@@ -6,6 +6,12 @@ interface UIState {
   tick: number; rev: number; selectedId: string | null; view: string; paused: boolean; speed: number
   showThoughts: boolean; showPaths: boolean; showLocationLabels: boolean; logDensity: 'low' | 'normal' | 'high'; leftCollapsed: boolean; rightCollapsed: boolean; consoleCollapsed: boolean
   search: string; roleFilter: string; stateFilter: string; consoleSearch: string; consoleCategory: string; memorySearch: string
+  // Ids of events the user cleared from the log that engine.events
+  // still retains because a live memory links to them (clearEvents
+  // spares those, or every memory's sourceEventId dangles). The
+  // console and Event Log hide these ids; events logged after the
+  // clear are not in the set and show normally.
+  clearedEvents: Set<string>
   set: (p: Partial<UIState>) => void; sync: () => void; select: (id: string | null) => void
 }
 // Narrow screens start with panels collapsed so the city gets the viewport.
@@ -22,7 +28,7 @@ export const useUI = create<UIState>((set) => ({
   // recompute after any action that calls sync().
   tick: 0, rev: 0, selectedId: null, view: 'City', paused: false, speed: 1,
   showThoughts: true, showPaths: false, showLocationLabels: false, logDensity: 'normal', leftCollapsed: narrowAtLoad(), rightCollapsed: narrowAtLoad(), consoleCollapsed: false,
-  search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '',
+  search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', clearedEvents: new Set<string>(),
   set: (p) => set(p), sync: () => set((s) => ({ tick: engine.tick, rev: s.rev + 1 })), select: (id) => set({ selectedId: id }),
 }))
 export function selectedAgent(): Agent | null {

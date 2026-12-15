@@ -17,7 +17,7 @@ describe('load resets stale search/filters', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
     const load = src.slice(src.indexOf('const doLoad'), src.indexOf('const doReset'))
-    expect(load).toMatch(/engine\.restore\(s\); ui\.set\(\{ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '' \}\)/)
+    expect(load).toMatch(/engine\.restore\(s\); ui\.set\(\{ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', clearedEvents: new Set<string>\(\) \}\)/)
     // The reset runs after the restore, before the sync that repaints —
     // and only on the success path: a missing save returns early and a
     // failed restore throws, so neither reaches it.
