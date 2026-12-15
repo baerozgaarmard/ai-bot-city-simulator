@@ -32,8 +32,21 @@ export default function App() {
     // worked at the office, and a padded 'Chef ' did the same instead
     // of working at the restaurant.
     if (!form.role.trim()) { setFormError('Role is required.'); return }
-    engine.addAgent({ name: form.name.trim(), role: form.role.trim(), personality: { sociability: form.sociability, energyNeed: 60, curiosity: 60, routine: 50 }, locationId: form.locationId, energy: form.energy, mood: form.mood })
-    setShowAdd(false); setFormError(''); ui.sync()
+    const created = engine.addAgent({ name: form.name.trim(), role: form.role.trim(), personality: { sociability: form.sociability, energyNeed: 60, curiosity: 60, routine: 50 }, locationId: form.locationId, energy: form.energy, mood: form.mood })
+    // The new agent must be visible: submitAdd used to close the dialog
+    // and leave the registry search/role/state filters and the selection
+    // untouched, so with a search for 'Alice', a role filter for 'Chef'
+    // or a state filter for 'Working' active, the created agent matched
+    // none of them and never appeared in the registry (a role filter hid
+    // it indefinitely — an agent's role never changes) while the
+    // inspector kept showing someone else. Apart from the header count,
+    // the add looked like it had silently failed. Clear the filters,
+    // select the new agent and open the inspector on it, the way doLoad
+    // clears filters for the world it just replaced. The name field
+    // resets too: it kept the created name, so reopening the dialog and
+    // clicking Create only produced the duplicate-name error.
+    setShowAdd(false); setFormError(''); setForm(f => ({ ...f, name: '' }))
+    ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', rightCollapsed: false }); ui.select(created.id); ui.sync()
   }
   // Save must report a failure, not fail silently: saveWorld rejects when
   // IndexedDB itself is unavailable (blocked storage, private mode), and
