@@ -24,7 +24,13 @@ export default function App() {
   // Paused agents partition first: a paused Working agent is frozen,
   // not active, and counting it as Active (or Idle) hid the pause in
   // the one summary that should show it.
-  const metrics = useMemo(() => ({ total: agents.length, active: agents.filter(a => !a.paused && !['Idle', 'Resting', 'Sleeping'].includes(a.state)).length, idle: agents.filter(a => !a.paused && ['Idle', 'Resting', 'Sleeping'].includes(a.state)).length, paused: agents.filter(a => a.paused).length, interactions: engine.interactions, avgEnergy: Math.round(agents.reduce((s, a) => s + a.energy, 0) / Math.max(1, agents.length)), avgMood: Math.round(agents.reduce((s, a) => s + a.mood, 0) / Math.max(1, agents.length)), completed: engine.completed, events: engine.events.length, memories: engine.memories.length, tickRate: 'measured in ticks — see tick counter' }), [agents, ui.tick, ui.rev])
+  // Events counts the visible log, not engine.events raw: after a
+  // Clear the memory-linked residue (100 SOCIAL rows after 6,000
+  // minutes) stays in engine.events but is hidden from the console
+  // and Event Log via ui.clearedEvents, so the raw length left
+  // Metrics reading "Events: 100" over an empty log, with later
+  // events counted on top of the hidden residue.
+  const metrics = useMemo(() => ({ total: agents.length, active: agents.filter(a => !a.paused && !['Idle', 'Resting', 'Sleeping'].includes(a.state)).length, idle: agents.filter(a => !a.paused && ['Idle', 'Resting', 'Sleeping'].includes(a.state)).length, paused: agents.filter(a => a.paused).length, interactions: engine.interactions, avgEnergy: Math.round(agents.reduce((s, a) => s + a.energy, 0) / Math.max(1, agents.length)), avgMood: Math.round(agents.reduce((s, a) => s + a.mood, 0) / Math.max(1, agents.length)), completed: engine.completed, events: engine.events.filter(e => !ui.clearedEvents.has(e.id)).length, memories: engine.memories.length, tickRate: 'measured in ticks — see tick counter' }), [agents, ui.tick, ui.rev, ui.clearedEvents])
   // Cleared events stay hidden here and in the Event Log view:
   // clearEvents() must keep the events live memories link to in
   // engine.events (dropping them dangles every memory's
