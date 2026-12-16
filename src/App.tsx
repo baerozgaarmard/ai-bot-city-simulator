@@ -88,9 +88,16 @@ export default function App() {
   // showing 'No agents match' / nothing at all for a world that loaded
   // fine, with a blank role/state select whose value matched no option.
   // Only on a successful load: a failed load leaves the current world
-  // — and its filters — untouched. The selection is deliberately not
-  // cleared: selectedAgent() already shows nothing for an id the loaded
-  // world does not have, and keeps the selection when it does.
+  // — and its filters — untouched. The selection is kept when the
+  // loaded world still holds that agent, and repaired when it does
+  // not: Add Agent selects the new agent, so loading a save made
+  // before the add left selectedId naming nobody — selectedAgent()
+  // returned null and the inspector aside, rendered only for a live
+  // selection, vanished from the layout (collapsed-panel reopen
+  // button included), with no registry highlight, city ring or path,
+  // until the user clicked a registry row. A stale selection now
+  // falls back to the loaded world's first agent, the one a fresh
+  // session opens on; restore() guarantees at least one agent.
   // The cleared set comes from the save, not from the world being
   // replaced and not reset to empty: resetting it resurrected the
   // memory-linked events the user cleared before saving (see doSave),
@@ -99,7 +106,7 @@ export default function App() {
   // the set only ever names events the loaded world actually holds;
   // saves from before the field existed load with nothing cleared, as
   // they always did.
-  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } engine.restore(s); const liveEventIds = new Set(engine.events.map(e => e.id)); ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', memoryOwnerId: null, clearedEvents: new Set((s.clearedEventIds ?? []).filter(id => liveEventIds.has(id))) }); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
+  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } engine.restore(s); const liveEventIds = new Set(engine.events.map(e => e.id)); ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', memoryOwnerId: null, selectedId: engine.agents.some(a => a.id === ui.selectedId) ? ui.selectedId : engine.agents[0].id, clearedEvents: new Set((s.clearedEventIds ?? []).filter(id => liveEventIds.has(id))) }); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
   const doReset = () => { if (window.confirm('Reset the simulation? Unsaved progress will be discarded.')) { window.location.reload() } }
   return (
     <div className="h-dvh w-screen flex flex-col bg-[#0a0a0b] text-gray-100 overflow-hidden">
