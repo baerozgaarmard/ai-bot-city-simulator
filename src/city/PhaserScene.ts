@@ -7,9 +7,21 @@ import { buildAllTextures } from './textures'
 
 export const iso = (x: number, y: number) => ({ sx: 480 + (x - y) * 32, sy: 80 + (x + y) * 16 })
 let sceneRef: PhaserScene | null = null
-export const focusAgent = (id: string) => sceneRef?.follow(id)
-export const focusLocation = (id: string) => { const l = LOCATIONS.find(x => x.id === id); if (l) sceneRef?.focusTile(l.entrance.x, l.entrance.y) }
-export const resetCamera = () => sceneRef?.resetView()
+// The React shell is clickable while the Phaser chunk is still loading
+// (the city pane shows "Loading city…"), but sceneRef is null until
+// create() runs — so "Follow in City" / "Focus in City" clicked during
+// that window used to forward to nobody and silently do nothing: the
+// city opened on the fitted whole-district view instead of following
+// the agent or centred on the location. Every other control survives
+// loading because it writes UI/engine state the scene reads when it
+// starts; the camera actions are imperative, so the latest one queues
+// here and create() applies it. Latest wins: a queued follow replaced
+// by a queued location focus is the user's most recent intent.
+type PendingCamera = { kind: 'follow'; id: string } | { kind: 'tile'; x: number; y: number } | { kind: 'reset' }
+let pendingCamera: PendingCamera | null = null
+export const focusAgent = (id: string) => { if (sceneRef) sceneRef.follow(id); else pendingCamera = { kind: 'follow', id } }
+export const focusLocation = (id: string) => { const l = LOCATIONS.find(x => x.id === id); if (!l) return; if (sceneRef) sceneRef.focusTile(l.entrance.x, l.entrance.y); else pendingCamera = { kind: 'tile', x: l.entrance.x, y: l.entrance.y } }
+export const resetCamera = () => { if (sceneRef) sceneRef.resetView(); else pendingCamera = { kind: 'reset' } }
 export const getScene = () => sceneRef
 
 const hexNum = (h: string) => parseInt(h.replace('#', ''), 16)
@@ -76,8 +88,27 @@ export class PhaserScene extends Phaser.Scene {
   }
   create() {
     sceneRef = this
+    // A destroyed scene must stop receiving camera actions: sceneRef
+    // was only ever assigned here, never cleared, so after CityView's
+    // unmount cleanup destroyed the game, focusAgent kept forwarding
+    // to the dead scene — followId set on an object that never updates
+    // again, and the pending queue above never engaged because
+    // sceneRef was non-null. Clearing it on shutdown (only when this
+    // scene is still the live one) makes later actions queue for the
+    // next scene instead of vanishing into the old one.
+    this.events.once('shutdown', () => { if (sceneRef === this) sceneRef = null })
     buildAllTextures(this) // throws if any manifest texture is missing
     this.fitView()
+    // Apply a camera action queued while Phaser was loading (see
+    // pendingCamera), after fitView so the initial fit does not
+    // overwrite it, and clear it so a scene recreation does not replay
+    // a stale action the user no longer wants.
+    if (pendingCamera) {
+      const pending = pendingCamera; pendingCamera = null
+      if (pending.kind === 'follow') this.follow(pending.id)
+      else if (pending.kind === 'tile') this.focusTile(pending.x, pending.y)
+      else this.resetView()
+    }
     // Ground: one pixel-textured diamond sprite per tile, below everything.
     // Render order: terrain -> road surfaces/markings (tile texture) ->
     // sidewalks/curbs (ground tiles, adjacent tiles only, never overlapping
