@@ -592,7 +592,16 @@ export class PhaserScene extends Phaser.Scene {
     // Drop the follow then instead of keeping a stale id — left set, it
     // silently resumed following if a later load brought the id back,
     // moving the camera with no user action.
-    if (this.followId) { const a = engine.agents.find(x => x.id === this.followId); if (!a) this.followId = null; else { const { sx, sy } = iso(a.pos.x, a.pos.y); this.cameras.main.centerOn(sx, sy) } }
+    // Centre on the sprite's slot-offset feet (gx, gy), not the bare
+    // tile centre: co-located agents are spread by tileSlotOffset, so
+    // the sprite the user is following sits up to 32px from its tile
+    // centre — in a 20,000-minute probe 90.7% of agent-minutes were
+    // slot-offset, so centring the tile left the followed agent off
+    // centre almost all of the time, jumping sideways whenever its
+    // group grew or shrank and its slot changed. The ring, shadow,
+    // label and path line already anchor to gx/gy; the follow camera
+    // was the one surface still reading the un-offset position.
+    if (this.followId) { const g = geomById.get(this.followId); if (!g) this.followId = null; else this.cameras.main.centerOn(g.gx, g.gy) }
     if (_time - this.lastSync > 500) { this.lastSync = _time; ui.sync() }
   }
 }

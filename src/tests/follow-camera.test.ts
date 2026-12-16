@@ -30,6 +30,8 @@ describe('follow camera', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'city', 'PhaserScene.ts'), 'utf8')
     const update = src.slice(src.indexOf('update(_time'))
-    expect(update).toMatch(/if \(!a\) this\.followId = null; else \{ const \{ sx, sy \} = iso\(a\.pos\.x, a\.pos\.y\); this\.cameras\.main\.centerOn\(sx, sy\) \}/)
+    // Centres on the slot-offset sprite geometry (geomById), not the
+    // bare tile centre — see follow-slot-offset.test.ts.
+    expect(update).toMatch(/const g = geomById\.get\(this\.followId\); if \(!g\) this\.followId = null; else this\.cameras\.main\.centerOn\(g\.gx, g\.gy\)/)
   })
 })
