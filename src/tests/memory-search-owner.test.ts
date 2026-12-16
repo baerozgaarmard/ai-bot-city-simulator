@@ -46,6 +46,9 @@ describe('memory search owner', () => {
   it('View Memories opens filtered to the inspected agent', async () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
-    expect(src).toContain("ui.set({ view: 'Memories', memorySearch: sel.name })")
+    // Filtered by owner id exactly, with the name as the search-box
+    // label: name-only filtering matched mirror rows and, for Ian,
+    // every memory mentioning Diana (see view-memories-owner.test.ts).
+    expect(src).toContain("ui.set({ view: 'Memories', memorySearch: sel.name, memoryOwnerId: sel.id })")
   })
 })

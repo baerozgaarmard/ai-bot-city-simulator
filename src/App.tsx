@@ -99,7 +99,7 @@ export default function App() {
   // the set only ever names events the loaded world actually holds;
   // saves from before the field existed load with nothing cleared, as
   // they always did.
-  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } engine.restore(s); const liveEventIds = new Set(engine.events.map(e => e.id)); ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', clearedEvents: new Set((s.clearedEventIds ?? []).filter(id => liveEventIds.has(id))) }); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
+  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } engine.restore(s); const liveEventIds = new Set(engine.events.map(e => e.id)); ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', memoryOwnerId: null, clearedEvents: new Set((s.clearedEventIds ?? []).filter(id => liveEventIds.has(id))) }); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
   const doReset = () => { if (window.confirm('Reset the simulation? Unsaved progress will be discarded.')) { window.location.reload() } }
   return (
     <div className="h-dvh w-screen flex flex-col bg-[#0a0a0b] text-gray-100 overflow-hidden">
@@ -162,7 +162,7 @@ export default function App() {
                   improved…" with no way to tell it was Bob's. The
                   episodic summary names both parties, which is why
                   only the relationship half went missing. */}
-              {ui.view === 'Memories' && <div><h2 className="text-xl font-bold mb-3">Memories</h2><input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 mb-3" placeholder="Search memories…" value={ui.memorySearch} onChange={e => ui.set({ memorySearch: e.target.value })} />{engine.memories.filter(m => { const q = ui.memorySearch.toLowerCase(); return !q || m.summary.toLowerCase().includes(q) || agentName(m.ownerId).toLowerCase().includes(q) || m.agentIds.some(id => agentName(id).toLowerCase().includes(q)) }).slice(0, 200).map(m => <p key={m.id} className="py-1 border-b border-gray-800 text-sm">[{m.type}] tick {m.tick}: {agentName(m.ownerId)} — {m.summary} — importance {m.importance}. Relevance: {engine.relevanceWhy(m)}</p>)}</div>}
+              {ui.view === 'Memories' && <div><h2 className="text-xl font-bold mb-3">Memories</h2><input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 mb-3" placeholder="Search memories…" value={ui.memorySearch} onChange={e => ui.set({ memorySearch: e.target.value, memoryOwnerId: null })} />{engine.memories.filter(m => { const q = ui.memorySearch.toLowerCase(); return (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && (!q || m.summary.toLowerCase().includes(q) || agentName(m.ownerId).toLowerCase().includes(q) || m.agentIds.some(id => agentName(id).toLowerCase().includes(q))) }).slice(0, 200).map(m => <p key={m.id} className="py-1 border-b border-gray-800 text-sm">[{m.type}] tick {m.tick}: {agentName(m.ownerId)} — {m.summary} — importance {m.importance}. Relevance: {engine.relevanceWhy(m)}</p>)}</div>}
               {ui.view === 'Event Log' && <div><h2 className="text-xl font-bold mb-3">Event Log</h2>{engine.events.filter(e => !ui.clearedEvents.has(e.id)).map(e => <p key={e.id} className="py-1 border-b border-gray-800 text-sm font-mono">[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}</div>}
               {ui.view === 'Settings' && <div className="space-y-3"><h2 className="text-xl font-bold">Settings</h2>
                 <label className="flex gap-2"><input type="checkbox" checked={ui.showThoughts} onChange={e => ui.set({ showThoughts: e.target.checked })} /> Thought labels</label>
@@ -206,8 +206,16 @@ export default function App() {
                   agent: it used to switch views only, leaving whatever
                   search was already there (or none), so the button in
                   Alice's inspector showed the whole city's memories —
-                  or a stale search for someone else — instead of hers. */}
-              <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => ui.set({ view: 'Memories', memorySearch: sel.name })}>View Memories</button>
+                  or a stale search for someone else — instead of hers.
+                  The filter is the owner id, not the name alone: the
+                  memory search is a substring match over summary, owner
+                  and participants, so filtering by name returned every
+                  conversation's mirror rows as well — and for Ian every
+                  memory mentioning Diana, since "ian" is a substring of
+                  "Diana" (168 rows listed for his 60 memories after
+                  20,000 minutes). The name stays in the search box as
+                  the filter's label; typing there clears the owner. */}
+              <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => ui.set({ view: 'Memories', memorySearch: sel.name, memoryOwnerId: sel.id })}>View Memories</button>
               <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { sel.paused = !sel.paused; ui.sync() }}>{sel.paused ? 'Resume Agent' : 'Pause Agent'}</button>
               <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { engine.resetAgent(sel.id); ui.sync() }}>Reset Agent</button>
             </div>

@@ -6,6 +6,16 @@ interface UIState {
   tick: number; rev: number; selectedId: string | null; view: string; paused: boolean; speed: number
   showThoughts: boolean; showPaths: boolean; showLocationLabels: boolean; logDensity: 'low' | 'normal' | 'high'; leftCollapsed: boolean; rightCollapsed: boolean; consoleCollapsed: boolean
   search: string; roleFilter: string; stateFilter: string; consoleSearch: string; consoleCategory: string; memorySearch: string
+  // Exact owner filter for the Memories view, set by the inspector's
+  // View Memories button. The button used to filter by putting the
+  // agent's name in memorySearch alone, but that search is a
+  // substring match over summary, owner and participants — so it
+  // returned every conversation's mirror rows too, and for Ian every
+  // memory mentioning Diana ("ian" is a substring of "Diana"): 168
+  // rows listed for the 60 memories Ian owned after 20,000 minutes.
+  // The name stays in the search box as the filter's visible label;
+  // typing a search by hand clears this back to substring search.
+  memoryOwnerId: string | null
   // Ids of events the user cleared from the log that engine.events
   // still retains because a live memory links to them (clearEvents
   // spares those, or every memory's sourceEventId dangles). The
@@ -36,7 +46,7 @@ export const useUI = create<UIState>((set) => ({
   // registry row for no apparent reason.
   tick: 0, rev: 0, selectedId: engine.agents[0]?.id ?? null, view: 'City', paused: false, speed: 1,
   showThoughts: true, showPaths: false, showLocationLabels: false, logDensity: 'normal', leftCollapsed: narrowAtLoad(), rightCollapsed: narrowAtLoad(), consoleCollapsed: false,
-  search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', clearedEvents: new Set<string>(),
+  search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', memoryOwnerId: null, clearedEvents: new Set<string>(),
   set: (p) => set(p), sync: () => set((s) => ({ tick: engine.tick, rev: s.rev + 1 })), select: (id) => set({ selectedId: id }),
 }))
 export function selectedAgent(): Agent | null {
