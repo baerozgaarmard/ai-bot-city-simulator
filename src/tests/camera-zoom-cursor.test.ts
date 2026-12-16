@@ -24,13 +24,13 @@ describe('camera zoom to cursor', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'city', 'PhaserScene.ts'), 'utf8')
     const wheel = src.slice(src.indexOf("this.input.on('wheel'"), src.indexOf("this.input.on('pointermove'"))
-    expect(wheel).toMatch(/const z0 = cam\.zoom, z1 = Phaser\.Math\.Clamp\(z0 - dy \* 0\.001, 0\.4, 2\.5\); cam\.scrollX \+= \(p\.x - cam\.x - cam\.width \/ 2\) \* \(1 \/ z0 - 1 \/ z1\); cam\.scrollY \+= \(p\.y - cam\.y - cam\.height \/ 2\) \* \(1 \/ z0 - 1 \/ z1\); cam\.setZoom\(z1\)/)
+    expect(wheel).toMatch(/const z0 = cam\.zoom, z1 = Phaser\.Math\.Clamp\(z0 - dy \* 0\.001, 0\.1, 2\.5\); cam\.scrollX \+= \(p\.x - cam\.x - cam\.width \/ 2\) \* \(1 \/ z0 - 1 \/ z1\); cam\.scrollY \+= \(p\.y - cam\.y - cam\.height \/ 2\) \* \(1 \/ z0 - 1 \/ z1\); cam\.setZoom\(z1\)/)
     // The setZoom-only form must be gone, not just shadowed by a second handler.
     expect(wheel).not.toMatch(/cam\.setZoom\(Phaser\.Math\.Clamp/)
     // Numeric invariant with Phaser's camera math (rotation 0):
     // world = scroll + halfViewport + (pointer - centre) / zoom.
     const W = 960, H = 560
-    const clamp = (v: number) => Math.max(0.4, Math.min(2.5, v))
+    const clamp = (v: number) => Math.max(0.1, Math.min(2.5, v))
     const run = (px: number, py: number, dys: number[]) => {
       let scrollX = 576 - W / 2, scrollY = 384 - H / 2, zoom = 0.8
       const worldAt = () => ({ x: scrollX + W / 2 + (px - W / 2) / zoom, y: scrollY + H / 2 + (py - H / 2) / zoom })
@@ -53,7 +53,7 @@ describe('camera zoom to cursor', () => {
     expect(centred.scrollX).toBe(576 - W / 2); expect(centred.scrollY).toBe(384 - H / 2)
     // Zooming out at the floor changes neither zoom nor scroll.
     const floored = run(480, 152, [5000])
-    expect(floored.zoom).toBe(0.4)
+    expect(floored.zoom).toBe(0.1)
     const atFloor = run(480, 152, [5000, 500])
     expect(atFloor.scrollX).toBeCloseTo(floored.scrollX, 9); expect(atFloor.scrollY).toBeCloseTo(floored.scrollY, 9)
   })

@@ -9,7 +9,7 @@ describe('camera pan', () => {
     // movement is in screen pixels, but the drag handler subtracted
     // the raw pixel delta from scrollX/scrollY. The map therefore
     // moved delta * zoom screen pixels per drag — and fitView's zoom
-    // is never 1 (0.4-0.9 to fit the district, up to 2.5 on the
+    // is never 1 (0.1-0.9 to fit the district, up to 2.5 on the
     // wheel), so at the default view the city lagged the cursor by
     // 10-60% (a 200px drag moved it 85-180px) and at full zoom it
     // raced 2.5x ahead. The grabbed tile slid out from under the

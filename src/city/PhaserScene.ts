@@ -80,10 +80,20 @@ export class PhaserScene extends Phaser.Scene {
   }
 
   // Fit the whole 22x16 district in the viewport at load, instead of a
-  // fixed 0.85x that crops the town on narrow viewports.
+  // fixed 0.85x that crops the town on narrow viewports. The zoom
+  // floor must not defeat the fit: it used to be 0.4, but fitting the
+  // 1180px district into a narrow pane needs less — a fresh 390px
+  // phone (panels collapsed) leaves a ~264px pane, needing 0.22, and
+  // both panels open on a 1024px window leaves ~360px, needing 0.31 —
+  // so at the old floor the visible world was only pane/0.4 wide
+  // (660px on the phone) and the shop/residential west and the
+  // restaurant east were cropped off screen at load, with the wheel
+  // clamp's matching floor making the whole district unreachable at
+  // any zoom. A 0.1 floor fits every pane the layout produces down
+  // to ~118px wide, phone panes included.
   fitView() {
     const z = Math.min(this.scale.width / 1180, this.scale.height / 700)
-    this.cameras.main.setZoom(Math.max(0.4, Math.min(0.9, z)))
+    this.cameras.main.setZoom(Math.max(0.1, Math.min(0.9, z)))
     this.cameras.main.centerOn(576, 384)
   }
   create() {
@@ -256,12 +266,15 @@ export class PhaserScene extends Phaser.Scene {
     for (const [px, py] of [[2, 8], [18, 12]] as const) { const p = iso(px, py); this.img('prop-planter', p.sx, p.sy, p.sy + 0.5) }
     for (const a of engine.agents) this.ensureAgent(a.id)
     this.pathG = this.add.graphics()
-    // The wheel clamp's floor must match fitView's floor (0.4): the
+    // The wheel clamp's floor must match fitView's floor (0.1): the
     // fitted zoom is below 0.5 whenever the city pane is narrow (both
-    // panels open on a laptop window fits at 0.4), and with a 0.5
-    // floor the first zoom-out notch clamped 0.4 - 0.1 up to 0.5 —
-    // scrolling to zoom out zoomed in by 25%, and a small zoom-in
-    // notch jumped straight to 0.5 instead of easing to 0.45.
+    // panels open on a laptop window fits at ~0.31, a phone at ~0.22),
+    // and with a higher floor the first zoom-out notch would clamp up
+    // to it — scrolling to zoom out zooming in — while a small
+    // zoom-in notch would jump straight to the floor instead of
+    // easing up from the fitted zoom. Matching floors also keep the
+    // fitted view reachable by zooming out after a panel opens and
+    // shrinks the pane.
     // Zoom around the pointer, not the viewport centre: Phaser zooms
     // around the centre (midPoint is scroll + half viewport,
     // zoom-independent), so setZoom alone keeps only the centre tile
@@ -276,7 +289,7 @@ export class PhaserScene extends Phaser.Scene {
     // gives the grabbed tile. While following an agent update()
     // re-centres on it next frame, so the shift is moot there and
     // zoom stays centred on the agent.
-    this.input.on('wheel', (p: Phaser.Input.Pointer, _o: any, _dx: number, dy: number) => { const cam = this.cameras.main; const z0 = cam.zoom, z1 = Phaser.Math.Clamp(z0 - dy * 0.001, 0.4, 2.5); cam.scrollX += (p.x - cam.x - cam.width / 2) * (1 / z0 - 1 / z1); cam.scrollY += (p.y - cam.y - cam.height / 2) * (1 / z0 - 1 / z1); cam.setZoom(z1) })
+    this.input.on('wheel', (p: Phaser.Input.Pointer, _o: any, _dx: number, dy: number) => { const cam = this.cameras.main; const z0 = cam.zoom, z1 = Phaser.Math.Clamp(z0 - dy * 0.001, 0.1, 2.5); cam.scrollX += (p.x - cam.x - cam.width / 2) * (1 / z0 - 1 / z1); cam.scrollY += (p.y - cam.y - cam.height / 2) * (1 / z0 - 1 / z1); cam.setZoom(z1) })
     let dragging = false; let last: { x: number; y: number } | null = null; let downAt: { x: number; y: number } | null = null
     // Grabbing the map takes the camera back from follow mode: update()
     // re-centres on the followed agent every frame, so while followId
@@ -306,8 +319,8 @@ export class PhaserScene extends Phaser.Scene {
     // the pan delta must be divided by the zoom or the grabbed point
     // drifts away from the cursor: the raw delta moved the map by
     // delta * zoom screen pixels, and since fitView's zoom is never 1
-    // (0.4-0.9 to fit the district, up to 2.5 on the wheel) the map
-    // always lagged the cursor by 10-60% at the default view — drag
+    // (0.1-0.9 to fit the district, up to 2.5 on the wheel) the map
+    // always lagged the cursor by 10-90% at the default view — drag
     // 200px and the city followed 85-180px — and raced 2.5x ahead of
     // it when zoomed in. Dividing by zoom keeps the tile under the
     // pointer glued to it at every zoom level.
