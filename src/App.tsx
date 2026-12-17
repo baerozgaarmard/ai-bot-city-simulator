@@ -268,7 +268,14 @@ export default function App() {
       </div>
       {showAdd && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50" role="dialog" aria-modal="true" aria-label="Add agent">
-          <div className="bg-gray-900 border border-gray-700 rounded p-4 w-96 max-w-[calc(100vw-2rem)] space-y-3">
+          {/* The panel caps its height as well as its width and
+              scrolls inside itself: uncapped it measures 464px, so
+              on an 844x390 landscape phone the centred panel spanned
+              y -37..427 — title clipped off the top, Cancel/Create
+              Agent at y 378..410 mostly below the viewport, and no
+              scrollable ancestor (the root is overflow-hidden) to
+              reach them. */}
+          <div className="bg-gray-900 border border-gray-700 rounded p-4 w-96 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-3">
             <h2 className="font-bold text-lg">Add Agent</h2>
             <label className="block text-sm">Name<input className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 mt-1" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} autoFocus /></label>
             <label className="block text-sm">Occupation<input className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 mt-1" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} /></label>
