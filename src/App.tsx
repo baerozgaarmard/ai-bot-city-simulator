@@ -152,9 +152,23 @@ export default function App() {
         )}
         {ui.leftCollapsed && <button className="px-2 border-r border-gray-800 text-xs min-h-[44px]" aria-label="Show agent registry panel" onClick={() => ui.set({ leftCollapsed: false })}>▶ Panels</button>}
         <main className="flex-1 relative min-w-0 flex flex-col">
-          <div className={ui.view === 'City' ? 'flex-1 min-h-0' : 'invisible absolute inset-0 overflow-hidden'}><CityView /></div>
+          {/* The city and the alternate views share one slot above the
+              console, both absolutely filling it. The city used to be
+              the flex-1 slot in City view but an absolute inset-0
+              overlay over the whole main (console included) in every
+              other view, so hiding it grew the pane by the console's
+              height (563 -> 739px at 1920x800, panels collapsed) and
+              Phaser resized its canvas to match. Reset Camera lives
+              in Settings, so it always fitted the district to that
+              taller hidden geometry — zoom 0.9 instead of the city
+              pane's 0.804 — and back in City view only 626 of the
+              district's 700px height showed, cropping its north and
+              south corners. One shared slot keeps the geometry Phaser
+              measures identical in every view. */}
+          <div className="relative flex-1 min-h-0">
+          <div className={ui.view === 'City' ? 'absolute inset-0' : 'invisible absolute inset-0 overflow-hidden'}><CityView /></div>
           {ui.view !== 'City' && (
-            <div className="flex-1 overflow-auto p-4">
+            <div className="absolute inset-0 overflow-auto p-4">
               {ui.view === 'Agents' && <div><h2 className="text-xl font-bold mb-3">Agents</h2>{agents.map(a => <p key={a.id} className="py-1 border-b border-gray-800">{a.name} — {a.role} — {a.state} at ({Math.round(a.pos.x)}, {Math.round(a.pos.y)}) — {a.goal}{a.paused ? ' · Paused' : ''}</p>)}</div>}
               {ui.view === 'Locations' && <div><h2 className="text-xl font-bold mb-3">Locations</h2>{LOCATIONS.map(l => <div key={l.id} className="py-2 border-b border-gray-800 flex justify-between"><span>{l.name} ({l.type}) — entrance ({l.entrance.x}, {l.entrance.y}) — actions: {l.actions.join(', ')}</span><button className="px-2 py-1 bg-gray-800 rounded" onClick={() => { ui.set({ view: 'City' }); focusLocation(l.id) }}>Focus in City</button></div>)}</div>}
               {/* A memory row must name its owner, and search must match
@@ -181,6 +195,7 @@ export default function App() {
               </div>}
             </div>
           )}
+          </div>
           {!ui.consoleCollapsed && (
             <div className="h-44 border-t border-gray-800 flex flex-col shrink-0">
               <div className="flex gap-2 px-3 py-1 items-center border-b border-gray-800">
