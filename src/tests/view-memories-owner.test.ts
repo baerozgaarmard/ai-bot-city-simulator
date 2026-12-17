@@ -50,7 +50,7 @@ describe('View Memories filters by owner, not name substring', () => {
     expect(store).toContain('memoryOwnerId: string | null')
     expect(store).toContain('memoryOwnerId: null')
     // The button names the owner by id, not just by search text.
-    expect(app).toContain("ui.set({ view: 'Memories', memorySearch: sel.name, memoryOwnerId: sel.id })")
+    expect(app).toContain("ui.set({ view: 'Memories', memorySearch: sel.name, memoryOwnerId: sel.id, ...closeDrawers() })")
     // The view applies the owner filter alongside the text search.
     const view = app.slice(app.indexOf("ui.view === 'Memories'"), app.indexOf("ui.view === 'Event Log'"))
     expect(view).toContain('(!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId)')

@@ -49,6 +49,6 @@ describe('memory search owner', () => {
     // Filtered by owner id exactly, with the name as the search-box
     // label: name-only filtering matched mirror rows and, for Ian,
     // every memory mentioning Diana (see view-memories-owner.test.ts).
-    expect(src).toContain("ui.set({ view: 'Memories', memorySearch: sel.name, memoryOwnerId: sel.id })")
+    expect(src).toContain("ui.set({ view: 'Memories', memorySearch: sel.name, memoryOwnerId: sel.id, ...closeDrawers() })")
   })
 })

@@ -4,7 +4,7 @@ import CityView from './components/CityView'
 import AgentAvatar from './components/AgentAvatar'
 import { engine, AGENT_STATES, EVENT_CATEGORIES } from './simulation/engine'
 import { LOCATIONS } from './simulation/map'
-import { useUI, selectedAgent } from './stores/store'
+import { useUI, selectedAgent, narrowAtLoad } from './stores/store'
 import { saveWorld, loadWorld } from './persistence/db'
 // Camera helpers are loaded on demand so App's first bundle never pulls in Phaser.
 const focusAgent = async (id: string) => (await import('./city/PhaserScene')).focusAgent(id)
@@ -18,6 +18,17 @@ export default function App() {
   const [form, setForm] = useState({ name: '', role: 'Software Developer', locationId: 'cafe', energy: 80, mood: 70, sociability: 60 })
   const [formError, setFormError] = useState('')
   const sel = selectedAgent()
+  // Below lg the panels are drawers over the main pane, so a view
+  // switch that leaves one open lands underneath it: on a 390px
+  // phone the inspector drawer spans x 70..390, covering the
+  // Memories heading (centre 239) its own View Memories button
+  // opens and the city pane centre (239) Follow in City centres
+  // the agent on — both looked like dead buttons, measured in a
+  // browser probe. Switching views below lg collapses both
+  // panels; at lg and up they are in-flow columns beside the pane
+  // and stay as the user left them. narrowAtLoad() re-reads the
+  // current width, so a resized window is judged as it is now.
+  const closeDrawers = () => narrowAtLoad() ? { leftCollapsed: true, rightCollapsed: true } : {}
   const agents = engine.agents
   const agentName = (id: string) => agents.find(a => a.id === id)?.name ?? id
   const filtered = useMemo(() => agents.filter(a => (!ui.search || a.name.toLowerCase().includes(ui.search.toLowerCase())) && (ui.roleFilter === 'All' || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
@@ -124,7 +135,7 @@ export default function App() {
           over the city, anchored to this row (see the asides). */}
       <div className="relative flex flex-1 min-h-0">
         <nav className="w-14 border-r border-gray-800 flex flex-col items-center py-2 gap-1 shrink-0" aria-label="Main navigation">
-          {VIEWS.map(v => <button key={v.id} title={v.label} className={`p-2 rounded ${ui.view === v.id ? 'bg-gray-800 text-emerald-400' : 'text-gray-400 hover:bg-gray-800'}`} onClick={() => ui.set({ view: v.id })}><v.icon size={20} /></button>)}
+          {VIEWS.map(v => <button key={v.id} title={v.label} className={`p-2 rounded ${ui.view === v.id ? 'bg-gray-800 text-emerald-400' : 'text-gray-400 hover:bg-gray-800'}`} onClick={() => ui.set({ view: v.id, ...closeDrawers() })}><v.icon size={20} /></button>)}
         </nav>
         {!ui.leftCollapsed && (
           // Below lg this is a drawer over the city, not an in-flow
@@ -184,7 +195,7 @@ export default function App() {
           {ui.view !== 'City' && (
             <div className="absolute inset-0 overflow-auto p-4">
               {ui.view === 'Agents' && <div><h2 className="text-xl font-bold mb-3">Agents</h2>{agents.map(a => <p key={a.id} className="py-1 border-b border-gray-800">{a.name} — {a.role} — {a.state} at ({Math.round(a.pos.x)}, {Math.round(a.pos.y)}) — {a.goal}{a.paused ? ' · Paused' : ''}</p>)}</div>}
-              {ui.view === 'Locations' && <div><h2 className="text-xl font-bold mb-3">Locations</h2>{LOCATIONS.map(l => <div key={l.id} className="py-2 border-b border-gray-800 flex justify-between"><span>{l.name} ({l.type}) — entrance ({l.entrance.x}, {l.entrance.y}) — actions: {l.actions.join(', ')}</span><button className="px-2 py-1 bg-gray-800 rounded" onClick={() => { ui.set({ view: 'City' }); focusLocation(l.id) }}>Focus in City</button></div>)}</div>}
+              {ui.view === 'Locations' && <div><h2 className="text-xl font-bold mb-3">Locations</h2>{LOCATIONS.map(l => <div key={l.id} className="py-2 border-b border-gray-800 flex justify-between"><span>{l.name} ({l.type}) — entrance ({l.entrance.x}, {l.entrance.y}) — actions: {l.actions.join(', ')}</span><button className="px-2 py-1 bg-gray-800 rounded" onClick={() => { ui.set({ view: 'City', ...closeDrawers() }); focusLocation(l.id) }}>Focus in City</button></div>)}</div>}
               {/* A memory row must name its owner, and search must match
                   the owner and participants, not just the summary:
                   tryPair's relationship summary names only the other
@@ -237,7 +248,7 @@ export default function App() {
             <p className="text-sm mt-2">Thought: “{sel.thought}”</p>
             {(['energy', 'hunger', 'mood', 'sociability', 'confidence'] as const).map(k => <p key={k} className="text-sm capitalize">{k}: {Math.round(sel[k])}%</p>)}
             <div className="flex flex-wrap gap-2 mt-3">
-              <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { ui.set({ view: 'City' }); focusAgent(sel.id) }}>Follow in City</button>
+              <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { ui.set({ view: 'City', ...closeDrawers() }); focusAgent(sel.id) }}>Follow in City</button>
               {/* View Memories opens the Memories view filtered to this
                   agent: it used to switch views only, leaving whatever
                   search was already there (or none), so the button in
@@ -251,7 +262,7 @@ export default function App() {
                   "Diana" (168 rows listed for his 60 memories after
                   20,000 minutes). The name stays in the search box as
                   the filter's label; typing there clears the owner. */}
-              <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => ui.set({ view: 'Memories', memorySearch: sel.name, memoryOwnerId: sel.id })}>View Memories</button>
+              <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => ui.set({ view: 'Memories', memorySearch: sel.name, memoryOwnerId: sel.id, ...closeDrawers() })}>View Memories</button>
               <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { sel.paused = !sel.paused; ui.sync() }}>{sel.paused ? 'Resume Agent' : 'Pause Agent'}</button>
               <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { engine.resetAgent(sel.id); ui.sync() }}>Reset Agent</button>
             </div>
