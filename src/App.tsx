@@ -29,6 +29,22 @@ export default function App() {
   // and stay as the user left them. narrowAtLoad() re-reads the
   // current width, so a resized window is judged as it is now.
   const closeDrawers = () => narrowAtLoad() ? { leftCollapsed: true, rightCollapsed: true } : {}
+  // Opening one drawer below lg closes the other: both are absolute
+  // at the same z-40, so on a 390px phone the registry drawer
+  // (x 56..344) and the inspector (x 70..390) bury whichever opened
+  // first — opening the inspector over an open registry left a 14px
+  // sliver of it, its search box and Collapse panel button both
+  // hit-testing to the inspector, measured in a browser probe.
+  // Add Agent opens the inspector on the new agent, so it goes
+  // through openRight too. The reopen strips sit above the drawers
+  // (max-lg:z-50) for the same reason: with the inspector open its
+  // drawer covers the registry strip's centre (strip x 56..88,
+  // drawer from x 70), so the switch back was a 14px sliver tap —
+  // and on a 320px phone each drawer covers the opposite strip
+  // whole. At lg and up the panels are in-flow columns and opening
+  // one leaves the other as left.
+  const openLeft = () => ({ leftCollapsed: false, ...(narrowAtLoad() ? { rightCollapsed: true } : {}) })
+  const openRight = () => ({ rightCollapsed: false, ...(narrowAtLoad() ? { leftCollapsed: true } : {}) })
   const agents = engine.agents
   const agentName = (id: string) => agents.find(a => a.id === id)?.name ?? id
   const filtered = useMemo(() => agents.filter(a => (!ui.search || a.name.toLowerCase().includes(ui.search.toLowerCase())) && (ui.roleFilter === 'All' || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
@@ -75,7 +91,7 @@ export default function App() {
     // resets too: it kept the created name, so reopening the dialog and
     // clicking Create only produced the duplicate-name error.
     setShowAdd(false); setFormError(''); setForm(f => ({ ...f, name: '' }))
-    ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', rightCollapsed: false }); ui.select(created.id); ui.sync()
+    ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', ...openRight() }); ui.select(created.id); ui.sync()
   }
   // Save must report a failure, not fail silently: saveWorld rejects when
   // IndexedDB itself is unavailable (blocked storage, private mode), and
@@ -175,7 +191,7 @@ export default function App() {
         {/* Collapsed reopen strips are 32px vertical bars: as
             horizontal text buttons they took ~70-90px each, leaving
             a 390px phone a 185px city pane with both panels closed. */}
-        {ui.leftCollapsed && <button className="w-8 shrink-0 border-r border-gray-800 text-xs min-h-[44px] [writing-mode:vertical-rl]" aria-label="Show agent registry panel" onClick={() => ui.set({ leftCollapsed: false })}>▶ Panels</button>}
+        {ui.leftCollapsed && <button className="w-8 shrink-0 border-r border-gray-800 text-xs min-h-[44px] [writing-mode:vertical-rl] max-lg:relative max-lg:z-50 max-lg:bg-[#0a0a0b]" aria-label="Show agent registry panel" onClick={() => ui.set(openLeft())}>▶ Panels</button>}
         <main className="flex-1 relative min-w-0 flex flex-col">
           {/* The city and the alternate views share one slot above the
               console, both absolutely filling it. The city used to be
@@ -275,7 +291,7 @@ export default function App() {
             <label className="block mt-4 text-sm">Sociability: {sel.personality.sociability}<input type="range" min={0} max={100} value={sel.personality.sociability} onChange={e => { engine.setSociability(sel.id, Number(e.target.value)); ui.sync() }} className="w-full" /></label>
           </aside>
         )}
-        {ui.rightCollapsed && sel && <button className="w-8 shrink-0 border-l border-gray-800 text-xs min-h-[44px] [writing-mode:vertical-rl]" aria-label="Show agent inspector panel" onClick={() => ui.set({ rightCollapsed: false })}>◀ Inspector</button>}
+        {ui.rightCollapsed && sel && <button className="w-8 shrink-0 border-l border-gray-800 text-xs min-h-[44px] [writing-mode:vertical-rl] max-lg:relative max-lg:z-50 max-lg:bg-[#0a0a0b]" aria-label="Show agent inspector panel" onClick={() => ui.set(openRight())}>◀ Inspector</button>}
       </div>
       {showAdd && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50" role="dialog" aria-modal="true" aria-label="Add agent">
