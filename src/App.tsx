@@ -239,11 +239,27 @@ export default function App() {
           </div>
           {!ui.consoleCollapsed && (
             <div className="h-44 border-t border-gray-800 flex flex-col shrink-0">
-              <div className="flex gap-2 px-3 py-1 items-center border-b border-gray-800">
-                <span className="font-semibold text-sm">Event Console</span>
-                <input className="bg-gray-900 border border-gray-700 rounded px-2 py-0.5 text-sm flex-1" placeholder="Search events…" value={ui.consoleSearch} onChange={e => ui.set({ consoleSearch: e.target.value })} />
+              {/* The toolbar wraps: as one non-wrapping row its items
+                  could not shrink below their content (label squeezed
+                  to 54px over two lines, search holding its 220px
+                  intrinsic width despite flex-1, select 101px, Clear
+                  45px, Collapse 64px — 540px with gaps and padding),
+                  so on a 390px phone, whose main pane is 270px, the
+                  category select started at x 390, the screen edge,
+                  and Clear/Collapse sat entirely off-screen with no
+                  scrollable ancestor to reach them; a 1024px desktop
+                  with both panels open (360px pane) buried them under
+                  the inspector the same way, measured in a browser
+                  probe. The label keeps one line, the search takes a
+                  128px basis with min-w-0 so it yields its row to the
+                  controls, and the select can shrink on the narrowest
+                  phones. Wide panes still fit one row, search growing
+                  into the free space as before. */}
+              <div className="flex flex-wrap gap-2 px-3 py-1 items-center border-b border-gray-800">
+                <span className="font-semibold text-sm shrink-0">Event Console</span>
+                <input className="bg-gray-900 border border-gray-700 rounded px-2 py-0.5 text-sm flex-1 basis-32 min-w-0" placeholder="Search events…" value={ui.consoleSearch} onChange={e => ui.set({ consoleSearch: e.target.value })} />
                 {/* Category options are the engine's emitted categories (EVENT_CATEGORIES), not a hardcoded list: the old list offered MEMORY and STATE, which no log() call ever produces, so either pick emptied the console permanently. */}
-                <select className="bg-gray-900 border border-gray-700 rounded text-sm" value={ui.consoleCategory} onChange={e => ui.set({ consoleCategory: e.target.value })}><option>All</option>{EVENT_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
+                <select className="bg-gray-900 border border-gray-700 rounded text-sm min-w-0" value={ui.consoleCategory} onChange={e => ui.set({ consoleCategory: e.target.value })}><option>All</option>{EVENT_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
                 <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => { engine.clearEvents(); ui.set({ clearedEvents: new Set(engine.events.map(e => e.id)) }); ui.sync() }}>Clear</button>
                 <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => ui.set({ consoleCollapsed: true })}>Collapse</button>
               </div>
