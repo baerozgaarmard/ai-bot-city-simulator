@@ -24,8 +24,15 @@ interface UIState {
   clearedEvents: Set<string>
   set: (p: Partial<UIState>) => void; sync: () => void; select: (id: string | null) => void
 }
-// Narrow screens start with panels collapsed so the city gets the viewport.
-export const narrowAtLoad = () => typeof window !== 'undefined' && window.innerWidth < 768
+// Narrow screens start with panels collapsed so the city gets the
+// viewport. The threshold is lg (1024), where the panels stop being
+// overlay drawers and become in-flow columns (see App.tsx): at 768px
+// both panels open by default left the city a 104px sliver
+// (768 - 56 nav - 288 registry - 320 inspector), and on a phone
+// opening either in-flow panel squeezed the city pane to 0px and
+// killed the Phaser loop. Below lg the drawers overlay the city, so
+// starting collapsed gives the fitted district the whole pane.
+export const narrowAtLoad = () => typeof window !== 'undefined' && window.innerWidth < 1024
 export const useUI = create<UIState>((set) => ({
   // rev: a monotonically increasing revision bumped by every sync().
   // sync() used to set only tick: engine.tick, so a UI action that

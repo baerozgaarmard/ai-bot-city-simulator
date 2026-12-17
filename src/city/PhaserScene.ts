@@ -92,6 +92,12 @@ export class PhaserScene extends Phaser.Scene {
   // any zoom. A 0.1 floor fits every pane the layout produces down
   // to ~118px wide, phone panes included.
   fitView() {
+    // A zero-size pane has no fit: the layout no longer produces
+    // one (the panels overlay the city below lg instead of crushing
+    // it to 0px, which resized the canvas to 0 and killed the
+    // WebGL loop), but a transient 0px measure must not set a zoom
+    // from a 0 width or centre on a degenerate viewport.
+    if (this.scale.width <= 0 || this.scale.height <= 0) return
     const z = Math.min(this.scale.width / 1180, this.scale.height / 700)
     this.cameras.main.setZoom(Math.max(0.1, Math.min(0.9, z)))
     this.cameras.main.centerOn(576, 384)
@@ -353,7 +359,7 @@ export class PhaserScene extends Phaser.Scene {
     // no-op (measured: the city stayed ~70px off centre). Zoom is
     // deliberately untouched, so a manual zoom/pan survives a resize.
     // While following an agent update() re-centres every frame anyway.
-    this.scale.on('resize', (_gameSize: unknown, _baseSize: unknown, _displaySize: unknown, previousWidth: number, previousHeight: number) => { const cam = this.cameras.main; const cx = cam.scrollX + previousWidth / 2, cy = cam.scrollY + previousHeight / 2; cam.setViewport(0, 0, this.scale.width, this.scale.height); cam.centerOn(cx, cy) })
+    this.scale.on('resize', (_gameSize: unknown, _baseSize: unknown, _displaySize: unknown, previousWidth: number, previousHeight: number) => { if (this.scale.width <= 0 || this.scale.height <= 0) return; const cam = this.cameras.main; const cx = cam.scrollX + previousWidth / 2, cy = cam.scrollY + previousHeight / 2; cam.setViewport(0, 0, this.scale.width, this.scale.height); cam.centerOn(cx, cy) })
   }
   ensureAgent(id: string) {
     const a = engine.agents.find(x => x.id === id)!; if (!a) return

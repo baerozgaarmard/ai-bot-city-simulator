@@ -120,12 +120,23 @@ export default function App() {
         <button className="px-2 py-1 rounded bg-gray-800 flex items-center gap-1" onClick={doReset}><RotateCcw size={14} /> Reset</button>
         <span className="ml-auto text-sm text-gray-300 min-h-[44px] flex items-center">Agents: {agents.length} · Tick: {engine.tick} · Time: {engine.timeStr()} · District: Smallville</span>
       </header>
-      <div className="flex flex-1 min-h-0">
+      {/* Relative row: below lg the two panels are absolute drawers
+          over the city, anchored to this row (see the asides). */}
+      <div className="relative flex flex-1 min-h-0">
         <nav className="w-14 border-r border-gray-800 flex flex-col items-center py-2 gap-1 shrink-0" aria-label="Main navigation">
           {VIEWS.map(v => <button key={v.id} title={v.label} className={`p-2 rounded ${ui.view === v.id ? 'bg-gray-800 text-emerald-400' : 'text-gray-400 hover:bg-gray-800'}`} onClick={() => ui.set({ view: v.id })}><v.icon size={20} /></button>)}
         </nav>
         {!ui.leftCollapsed && (
-          <aside className="w-72 border-r border-gray-800 flex flex-col min-h-0 shrink-0">
+          // Below lg this is a drawer over the city, not an in-flow
+          // flex child: at w-72 shrink-0 beside a flex-1 min-w-0
+          // main, opening it on a 390px phone squeezed main to 0px,
+          // Phaser resized its canvas to 0px, WebGL threw a
+          // framebuffer error, and the loop stayed dead (canvas 0px,
+          // tick frozen) even after the panel was collapsed again.
+          // The inspector at w-80 did the same alone. As absolute
+          // drawers with their own background they cover the city
+          // without ever changing the pane Phaser measures.
+          <aside className="w-72 border-r border-gray-800 flex flex-col min-h-0 shrink-0 max-lg:absolute max-lg:inset-y-0 max-lg:left-14 max-lg:z-40 max-lg:max-w-[85vw] max-lg:bg-[#0a0a0b] max-lg:shadow-2xl">
             <div className="p-3 border-b border-gray-800">
               <h2 className="font-semibold mb-2">Agent Registry</h2>
               <input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 text-sm" placeholder="Search agents…" value={ui.search} onChange={e => ui.set({ search: e.target.value })} aria-label="Search agents" />
@@ -150,7 +161,10 @@ export default function App() {
             </div>
           </aside>
         )}
-        {ui.leftCollapsed && <button className="px-2 border-r border-gray-800 text-xs min-h-[44px]" aria-label="Show agent registry panel" onClick={() => ui.set({ leftCollapsed: false })}>▶ Panels</button>}
+        {/* Collapsed reopen strips are 32px vertical bars: as
+            horizontal text buttons they took ~70-90px each, leaving
+            a 390px phone a 185px city pane with both panels closed. */}
+        {ui.leftCollapsed && <button className="w-8 shrink-0 border-r border-gray-800 text-xs min-h-[44px] [writing-mode:vertical-rl]" aria-label="Show agent registry panel" onClick={() => ui.set({ leftCollapsed: false })}>▶ Panels</button>}
         <main className="flex-1 relative min-w-0 flex flex-col">
           {/* The city and the alternate views share one slot above the
               console, both absolutely filling it. The city used to be
@@ -214,7 +228,7 @@ export default function App() {
           {ui.consoleCollapsed && <button className="px-3 py-1 border-t border-gray-800 text-xs text-left" onClick={() => ui.set({ consoleCollapsed: false })}>▶ Show Event Console</button>}
         </main>
         {!ui.rightCollapsed && sel && (
-          <aside className="w-80 border-l border-gray-800 p-3 overflow-auto shrink-0">
+          <aside className="w-80 border-l border-gray-800 p-3 overflow-auto shrink-0 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:max-w-[85vw] max-lg:bg-[#0a0a0b] max-lg:shadow-2xl">
             <div className="flex justify-between"><h2 className="font-semibold">Agent Inspector</h2><button className="text-xs underline" onClick={() => ui.set({ rightCollapsed: true })}>Collapse</button></div>
             <div className="flex items-center gap-2 mt-2"><AgentAvatar role={sel.role} index={agents.indexOf(sel)} size={32} /><div><p className="font-bold">{sel.name}</p><p className="text-sm text-gray-400">{sel.role} · {sel.state}{sel.paused ? ' · Paused' : ''}</p></div></div>
             <p className="text-sm mt-3">Activity: {sel.activity}</p>
@@ -250,7 +264,7 @@ export default function App() {
             <label className="block mt-4 text-sm">Sociability: {sel.personality.sociability}<input type="range" min={0} max={100} value={sel.personality.sociability} onChange={e => { engine.setSociability(sel.id, Number(e.target.value)); ui.sync() }} className="w-full" /></label>
           </aside>
         )}
-        {ui.rightCollapsed && sel && <button className="px-2 border-l border-gray-800 text-xs min-h-[44px]" aria-label="Show agent inspector panel" onClick={() => ui.set({ rightCollapsed: false })}>◀ Inspector</button>}
+        {ui.rightCollapsed && sel && <button className="w-8 shrink-0 border-l border-gray-800 text-xs min-h-[44px] [writing-mode:vertical-rl]" aria-label="Show agent inspector panel" onClick={() => ui.set({ rightCollapsed: false })}>◀ Inspector</button>}
       </div>
       {showAdd && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50" role="dialog" aria-modal="true" aria-label="Add agent">
