@@ -150,7 +150,17 @@ export default function App() {
       {/* Relative row: below lg the two panels are absolute drawers
           over the city, anchored to this row (see the asides). */}
       <div className="relative flex flex-1 min-h-0">
-        <nav className="w-14 border-r border-gray-800 flex flex-col items-center py-2 gap-1 shrink-0" aria-label="Main navigation">
+        {/* The nav scrolls inside the row: its six 36px buttons
+            plus gaps and padding need 244px, but on a short
+            landscape phone (568x320) the wrapped header leaves the
+            row only 171px, so with visible overflow Event Log
+            (y 317..353) and Settings (y 357..393) sat below the
+            320px viewport with no scrollable ancestor (root
+            overflow-hidden, document not scrollable) — two views
+            unreachable, measured in a browser probe. overflow-y-auto
+            keeps every button reachable by scrolling the nav alone;
+            at ordinary heights nothing overflows and it is unchanged. */}
+        <nav className="w-14 border-r border-gray-800 flex flex-col items-center py-2 gap-1 shrink-0 overflow-y-auto" aria-label="Main navigation">
           {VIEWS.map(v => <button key={v.id} title={v.label} className={`p-2 rounded ${ui.view === v.id ? 'bg-gray-800 text-emerald-400' : 'text-gray-400 hover:bg-gray-800'}`} onClick={() => ui.set({ view: v.id, ...closeDrawers() })}><v.icon size={20} /></button>)}
         </nav>
         {!ui.leftCollapsed && (
