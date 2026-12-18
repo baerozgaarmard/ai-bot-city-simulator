@@ -226,7 +226,20 @@ export default function App() {
           {ui.view !== 'City' && (
             <div className="absolute inset-0 overflow-auto p-4">
               {ui.view === 'Agents' && <div><h2 className="text-xl font-bold mb-3">Agents</h2>{agents.map(a => <p key={a.id} className="py-1 border-b border-gray-800">{a.name} — {a.role} — {a.state} at ({Math.round(a.pos.x)}, {Math.round(a.pos.y)}) — {a.goal}{a.paused ? ' · Paused' : ''}</p>)}</div>}
-              {ui.view === 'Locations' && <div><h2 className="text-xl font-bold mb-3">Locations</h2>{LOCATIONS.map(l => <div key={l.id} className="py-2 border-b border-gray-800 flex justify-between"><span>{l.name} ({l.type}) — entrance ({l.entrance.x}, {l.entrance.y}) — actions: {l.actions.join(', ')}</span><button className="px-2 py-1 bg-gray-800 rounded" onClick={() => { ui.set({ view: 'City', ...closeDrawers() }); focusLocation(l.id) }}>Focus in City</button></div>)}</div>}
+              {/* The Focus button keeps its natural size: as a plain
+                  flex row the long description squeezed it below its
+                  content and stretch alignment pulled it down the
+                  whole row — 59x192px on a 320px phone (label wrapped
+                  to its longest word, "Focus"), 59x120 at 390px and
+                  59x80 on a 1024px desktop with both panels open,
+                  against 110x32 on one line at 1920px, measured in a
+                  browser probe. It now cannot shrink, stays on one
+                  line and aligns to the row top; the description
+                  shrinks (min-w-0) into the remaining width. Below
+                  sm the row stacks instead, so the description gets
+                  the full row width rather than the 50px sliver a
+                  fixed 110px button would leave it at 320px. */}
+              {ui.view === 'Locations' && <div><h2 className="text-xl font-bold mb-3">Locations</h2>{LOCATIONS.map(l => <div key={l.id} className="py-2 border-b border-gray-800 flex max-sm:flex-col sm:justify-between gap-2"><span className="min-w-0">{l.name} ({l.type}) — entrance ({l.entrance.x}, {l.entrance.y}) — actions: {l.actions.join(', ')}</span><button className="px-2 py-1 bg-gray-800 rounded shrink-0 self-start whitespace-nowrap" onClick={() => { ui.set({ view: 'City', ...closeDrawers() }); focusLocation(l.id) }}>Focus in City</button></div>)}</div>}
               {/* A memory row must name its owner, and search must match
                   the owner and participants, not just the summary:
                   tryPair's relationship summary names only the other
