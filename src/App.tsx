@@ -163,14 +163,29 @@ export default function App() {
           // The inspector at w-80 did the same alone. As absolute
           // drawers with their own background they cover the city
           // without ever changing the pane Phaser measures.
-          <aside className="w-72 border-r border-gray-800 flex flex-col min-h-0 shrink-0 max-lg:absolute max-lg:inset-y-0 max-lg:left-14 max-lg:z-40 max-lg:max-w-[85vw] max-lg:bg-[#0a0a0b] max-lg:shadow-2xl">
+          // The width cap subtracts the nav the drawer anchors
+          // after, not a bare 85vw: at 85vw a 320px phone capped
+          // the drawer at 272px starting at x 56, so it spanned
+          // x 56..328 with its right edge off-screen (measured in
+          // a browser probe; the root is overflow-hidden, so
+          // nothing scrolls it back). calc(100vw-3.5rem) ends it
+          // at the screen edge at worst; at 360px and up w-72
+          // already fits and is unchanged.
+          <aside className="w-72 border-r border-gray-800 flex flex-col min-h-0 shrink-0 max-lg:absolute max-lg:inset-y-0 max-lg:left-14 max-lg:z-40 max-lg:max-w-[calc(100vw-3.5rem)] max-lg:bg-[#0a0a0b] max-lg:shadow-2xl">
             <div className="p-3 border-b border-gray-800">
               <h2 className="font-semibold mb-2">Agent Registry</h2>
               <input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 text-sm" placeholder="Search agents…" value={ui.search} onChange={e => ui.set({ search: e.target.value })} aria-label="Search agents" />
+              {/* Both selects can shrink (min-w-0): flex-1 alone
+                  cannot go below the longest option, so on a 320px
+                  phone the role select held 152px and the state
+                  select 101px — 261px with the gap against 248px
+                  of drawer content — and the state select spanned
+                  x 228..329, clipped off the screen, measured in a
+                  browser probe. */}
               <div className="flex gap-2 mt-2">
-                <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1" value={ui.roleFilter} onChange={e => ui.set({ roleFilter: e.target.value })}><option>All</option>{[...new Set(agents.map(a => a.role))].map(r => <option key={r}>{r}</option>)}</select>
+                <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1 min-w-0" value={ui.roleFilter} onChange={e => ui.set({ roleFilter: e.target.value })}><option>All</option>{[...new Set(agents.map(a => a.role))].map(r => <option key={r}>{r}</option>)}</select>
                 {/* State options are the engine's fixed state list, not the states agents are in right now: states churn constantly and every one is absent city-wide for long stretches (Conversing 87% of minutes, Commuting 93%, in a 20k-minute probe), so a derived list dropped the selected state mid-filter — the select went blank (its value matched no option) and the registry emptied to 'No agents match' while the header still showed 24 agents, minutes after the user picked the filter. The role select beside it stays derived: roles are open-ended (Add Agent takes free text) and never disappear live. */}
-                <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1" value={ui.stateFilter} onChange={e => ui.set({ stateFilter: e.target.value })}><option>All</option>{AGENT_STATES.map(s => <option key={s}>{s}</option>)}</select>
+                <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1 min-w-0" value={ui.stateFilter} onChange={e => ui.set({ stateFilter: e.target.value })}><option>All</option>{AGENT_STATES.map(s => <option key={s}>{s}</option>)}</select>
               </div>
             </div>
             <div className="flex-1 overflow-auto p-2 space-y-1">
