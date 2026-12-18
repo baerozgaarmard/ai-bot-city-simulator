@@ -266,7 +266,19 @@ export default function App() {
           )}
           </div>
           {!ui.consoleCollapsed && (
-            <div className="h-44 border-t border-gray-800 flex flex-col shrink-0">
+            // The console caps at half the main pane, not a fixed
+            // h-44 alone: on a short landscape phone (568x320) the
+            // header wraps to 149px, leaving main 171px, so the
+            // shrink-0 176px console took all of it — the city slot
+            // measured 448x0, Phaser resized its canvas to 0px tall,
+            // WebGL threw 'Framebuffer status: Incomplete
+            // Attachment', and the loop stayed dead (tick frozen at
+            // 0, canvas still 448x0) even after resizing back to
+            // 1024x768, measured in a browser probe. Capped at 50%
+            // the city keeps at least half of main at any height;
+            // once main exceeds 352px the cap no longer binds and
+            // the console sits at its usual 176px.
+            <div className="h-44 max-h-[50%] border-t border-gray-800 flex flex-col shrink-0">
               {/* The toolbar wraps: as one non-wrapping row its items
                   could not shrink below their content (label squeezed
                   to 54px over two lines, search holding its 220px
