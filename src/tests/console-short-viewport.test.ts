@@ -20,7 +20,7 @@ describe('Event Console cannot crush the city slot to zero height', () => {
     // binding and the console keeps its usual 176px.
     const fs = await import('node:fs'); const path = await import('node:path')
     const app = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
-    expect(app).toMatch(/className="h-44 max-h-\[50%\] border-t border-gray-800 flex flex-col shrink-0"/)
+    expect(app).toMatch(/className="h-44 max-h-\[50%\] border-t border-gray-800 flex flex-col shrink-0 overflow-y-auto"/)
     // Crush arithmetic from the probe: main heights at 568x320,
     // 667x375 and 844x390 against the old fixed 176px console.
     const consoleH = 176

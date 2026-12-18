@@ -303,7 +303,26 @@ export default function App() {
             // the city keeps at least half of main at any height;
             // once main exceeds 352px the cap no longer binds and
             // the console sits at its usual 176px.
-            <div className="h-44 max-h-[50%] border-t border-gray-800 flex flex-col shrink-0">
+            // The console scrolls itself and the event list keeps a
+            // 64px floor: the cap can be shorter than the wrapped
+            // toolbar alone — on a 320px-wide window the header
+            // wraps to 233px, so at 320x400 main is 167px and the
+            // console caps at 84px, but the toolbar wraps to four
+            // rows (127px) in the 200px main pane, so with visible
+            // overflow the category select and Clear sat at
+            // y 384..408 and Collapse at y 416..440, below the
+            // 400px viewport with no scrollable ancestor to reach
+            // them (at 320x440 Collapse alone was at y 436..460),
+            // and the event list was crushed to its 8px of padding
+            // below the fold, measured in a browser probe. A 390x320
+            // phone spilled the same way by less (toolbar 67px
+            // against a 66px cap, list at y 323..331). With
+            // overflow-y-auto on the console and the list floor,
+            // short panes scroll the whole console — Collapse
+            // hit-tests to itself after scrolling, the list shows
+            // 64px — while at ordinary heights nothing overflows
+            // (390x844: console 176px, list 108px, no scroll).
+            <div className="h-44 max-h-[50%] border-t border-gray-800 flex flex-col shrink-0 overflow-y-auto">
               {/* The toolbar wraps: as one non-wrapping row its items
                   could not shrink below their content (label squeezed
                   to 54px over two lines, search holding its 220px
@@ -328,7 +347,7 @@ export default function App() {
                 <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => { engine.clearEvents(); ui.set({ clearedEvents: new Set(engine.events.map(e => e.id)) }); ui.sync() }}>Clear</button>
                 <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => ui.set({ consoleCollapsed: true })}>Collapse</button>
               </div>
-              <div className="flex-1 overflow-auto px-3 py-1 font-mono text-xs">
+              <div className="flex-1 min-h-16 overflow-auto px-3 py-1 font-mono text-xs">
                 {consoleEvents.map(e => <p key={e.id}>[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}
               </div>
             </div>
