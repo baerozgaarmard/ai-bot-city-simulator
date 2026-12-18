@@ -181,8 +181,23 @@ export default function App() {
           // nothing scrolls it back). calc(100vw-3.5rem) ends it
           // at the screen edge at worst; at 360px and up w-72
           // already fits and is unchanged.
-          <aside className="w-72 border-r border-gray-800 flex flex-col min-h-0 shrink-0 max-lg:absolute max-lg:inset-y-0 max-lg:left-14 max-lg:z-40 max-lg:max-w-[calc(100vw-3.5rem)] max-lg:bg-[#0a0a0b] max-lg:shadow-2xl">
-            <div className="p-3 border-b border-gray-800">
+          // The aside scrolls and the agent list keeps a minimum
+          // height: the registry header (118px) plus the metrics
+          // block (217px) alone need 335px, so on a short landscape
+          // phone (844x390, row 285px; 568x320, row 171px) the
+          // flex-1 list was crushed to its 16px of padding — the
+          // first agent clipped behind the metrics — and the
+          // metrics overflowed the aside to y 456/500 with Collapse
+          // panel at y 427..443/471..487, below the viewport with
+          // no scrollable ancestor to reach it, measured in a
+          // browser probe. With overflow-y-auto on the aside and a
+          // 128px floor under the list, short panes scroll the
+          // whole registry (list usable at once, metrics and
+          // Collapse reachable below); at ordinary heights the
+          // list still flexes to fill (320px at 390x844) and
+          // nothing scrolls.
+          <aside className="w-72 border-r border-gray-800 flex flex-col min-h-0 shrink-0 overflow-y-auto max-lg:absolute max-lg:inset-y-0 max-lg:left-14 max-lg:z-40 max-lg:max-w-[calc(100vw-3.5rem)] max-lg:bg-[#0a0a0b] max-lg:shadow-2xl">
+            <div className="p-3 border-b border-gray-800 shrink-0">
               <h2 className="font-semibold mb-2">Agent Registry</h2>
               <input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 text-sm" placeholder="Search agents…" value={ui.search} onChange={e => ui.set({ search: e.target.value })} aria-label="Search agents" />
               {/* Both selects can shrink (min-w-0): flex-1 alone
@@ -198,11 +213,11 @@ export default function App() {
                 <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1 min-w-0" value={ui.stateFilter} onChange={e => ui.set({ stateFilter: e.target.value })}><option>All</option>{AGENT_STATES.map(s => <option key={s}>{s}</option>)}</select>
               </div>
             </div>
-            <div className="flex-1 overflow-auto p-2 space-y-1">
+            <div className="flex-1 min-h-32 overflow-auto p-2 space-y-1">
               {filtered.map(a => <button key={a.id} onClick={() => ui.select(a.id)} className={`w-full text-left p-2 rounded flex items-center gap-2 ${ui.selectedId === a.id ? 'bg-gray-800 ring-1 ring-emerald-500' : 'hover:bg-gray-900'}`}><AgentAvatar role={a.role} index={agents.indexOf(a)} size={24} /><span className="flex-1 min-w-0"><span className="block truncate font-medium">{a.name}</span><span className="block truncate text-xs text-gray-400">{a.role} · {a.state}{a.paused ? ' · Paused' : ''}</span></span><span className={`w-2 h-2 rounded-full ${a.paused ? 'bg-gray-500' : a.state === 'Idle' ? 'bg-amber-400' : 'bg-emerald-400'}`} title={a.paused ? `${a.state} (paused)` : a.state} /></button>)}
               {filtered.length === 0 && <p className="text-sm text-gray-400 p-2">No agents match this search/filter.</p>}
             </div>
-            <div className="p-3 border-t border-gray-800 text-sm space-y-1">
+            <div className="p-3 border-t border-gray-800 text-sm space-y-1 shrink-0">
               <h3 className="font-semibold">Metrics (from live state)</h3>
               <p>Total: {metrics.total} · Active: {metrics.active} · Idle: {metrics.idle} · Paused: {metrics.paused}</p>
               <p>Interactions: {metrics.interactions} · Completed: {metrics.completed}</p>
