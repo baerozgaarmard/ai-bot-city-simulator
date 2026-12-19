@@ -17,7 +17,7 @@ describe('Add Agent dialog on a short viewport', () => {
     // every field and both buttons stay reachable at any height.
     const fs = await import('node:fs'); const path = await import('node:path')
     const app = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
-    const panel = app.match(/role="dialog"[\s\S]*?<div className="([^"]*)"/)
+    const panel = app.match(/role="dialog"[\s\S]*?<form className="([^"]*)"/)
     expect(panel).not.toBeNull()
     expect(panel![1]).toContain('max-w-[calc(100vw-2rem)]')
     expect(panel![1]).toContain('max-h-[calc(100dvh-2rem)]')

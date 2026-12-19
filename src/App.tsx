@@ -420,7 +420,17 @@ export default function App() {
               Agent at y 378..410 mostly below the viewport, and no
               scrollable ancestor (the root is overflow-hidden) to
               reach them. */}
-          <div className="bg-gray-900 border border-gray-700 rounded p-4 w-96 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-3">
+          {/* The panel is a form, not a plain div: with no form and
+              Create Agent a plain onClick button, typing a name and
+              pressing Enter — the standard submit for a dialog whose
+              first field is auto-focused — did nothing at all, the
+              dialog staying open with no agent created (measured in
+              a browser probe). Submitting runs submitAdd, so Enter
+              creates the agent (or shows its validation error);
+              Create Agent is the submit button with no onClick of
+              its own, which would run submitAdd twice per click, and
+              Cancel is type="button" so it can never submit. */}
+          <form className="bg-gray-900 border border-gray-700 rounded p-4 w-96 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-3" onSubmit={e => { e.preventDefault(); submitAdd() }}>
             <h2 className="font-bold text-lg">Add Agent</h2>
             <label className="block text-sm">Name<input className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 mt-1" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} autoFocus /></label>
             <label className="block text-sm">Occupation<input className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 mt-1" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} /></label>
@@ -429,8 +439,8 @@ export default function App() {
             <label className="block text-sm">Mood: {form.mood}<input type="range" min={0} max={100} value={form.mood} onChange={e => setForm({ ...form, mood: Number(e.target.value) })} className="w-full" /></label>
             <label className="block text-sm">Sociability: {form.sociability}<input type="range" min={0} max={100} value={form.sociability} onChange={e => setForm({ ...form, sociability: Number(e.target.value) })} className="w-full" /></label>
             {formError && <p className="text-red-400 text-sm" role="alert">{formError}</p>}
-            <div className="flex gap-2 justify-end"><button className="px-3 py-1 bg-gray-800 rounded" onClick={closeAdd}>Cancel</button><button className="px-3 py-1 bg-emerald-700 rounded" onClick={submitAdd}>Create Agent</button></div>
-          </div>
+            <div className="flex gap-2 justify-end"><button type="button" className="px-3 py-1 bg-gray-800 rounded" onClick={closeAdd}>Cancel</button><button type="submit" className="px-3 py-1 bg-emerald-700 rounded">Create Agent</button></div>
+          </form>
         </div>
       )}
     </div>
