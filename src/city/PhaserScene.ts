@@ -34,6 +34,10 @@ interface AgentObj { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjec
 export class PhaserScene extends Phaser.Scene {
   private agentObjs = new Map<string, AgentObj>()
   private followId: string | null = null
+  // Agent pressed but not yet selected: selection waits for the
+  // release, so a pan drag starting on a sprite does not select it
+  // (see the pointerup handler in create()).
+  private pendingSelect: string | null = null
   private acc = { v: 0 }
   private lastSync = 0
   private buildingLabels: Phaser.GameObjects.Text[] = []
@@ -330,7 +334,7 @@ export class PhaserScene extends Phaser.Scene {
     // 200px and the city followed 85-180px — and raced 2.5x ahead of
     // it when zoomed in. Dividing by zoom keeps the tile under the
     // pointer glued to it at every zoom level.
-    const endDrag = () => { dragging = false; downAt = null; last = null; this.input.setDefaultCursor('grab') }
+    const endDrag = () => { dragging = false; downAt = null; last = null; this.pendingSelect = null; this.input.setDefaultCursor('grab') }
     this.input.setDefaultCursor('grab')
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { downAt = { x: p.x, y: p.y } })
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
@@ -341,7 +345,21 @@ export class PhaserScene extends Phaser.Scene {
       }
       if (last) { const zoom = this.cameras.main.zoom; this.cameras.main.scrollX -= (p.x - last.x) / zoom; this.cameras.main.scrollY -= (p.y - last.y) / zoom; last = { x: p.x, y: p.y } }
     })
-    this.input.on('pointerup', endDrag)
+    // Selection is a click, not a press: the sprite's pointerdown
+    // used to select immediately, so grabbing the map to pan it —
+    // starting the drag on an agent, as most grabs in a crowded
+    // district do — also switched the inspector to that agent
+    // (measured in a browser probe: with Alice selected, a drag
+    // starting on Ian's sprite panned the camera, scroll 268,125 ->
+    // -61,-2, and left Ian selected, exactly as a plain click on
+    // him did). The press now only records the candidate
+    // (pendingSelect, set in ensureAgent) and the release selects
+    // it only when no drag started — the same click/drag
+    // distinction the threshold above gives the follow camera, so
+    // a click still selects without dropping a follow. Releasing
+    // off-canvas selects nothing, and a candidate whose agent left
+    // the world mid-press is dropped rather than selected stale.
+    this.input.on('pointerup', () => { if (!dragging && this.pendingSelect && engine.agents.some(a => a.id === this.pendingSelect)) useUI.getState().select(this.pendingSelect); endDrag() })
     this.input.on('pointerupoutside', endDrag)
     // A resize keeps the world point at the centre of the pane centred:
     // setViewport alone preserves scroll, so the view stays anchored to
@@ -419,7 +437,10 @@ export class PhaserScene extends Phaser.Scene {
       if (!rows) { rows = spritePixels(o.role, o.facing, o.frame, o.index).rows; o.hitRows.set(key, rows) }
       return spritePixelOpaque(rows, x, y)
     })
-    sprite.on('pointerdown', () => useUI.getState().select(a.id))
+    // Record the press only; the pointerup handler in create()
+    // selects it if the press turns out to be a click, not the
+    // start of a pan drag.
+    sprite.on('pointerdown', () => { this.pendingSelect = a.id })
     const label = this.add.text(0, -28, a.name, { fontSize: '10px', color: '#fff', backgroundColor: '#111827' }).setOrigin(0.5)
     this.agentObjs.set(id, { sprite, shadow, ring, label, prevX: a.pos.x, prevY: a.pos.y, facing: 'down', frame: 'idle', timer: 0, role: a.role, index, hitRows: new Map() })
   }

@@ -33,8 +33,11 @@ describe('camera drag threshold', () => {
     // 'grabbing' is set only at drag start; releasing ends the drag
     // and restores 'grab', on- and off-canvas.
     expect(drag).toMatch(/last = \{ x: p\.x, y: p\.y \}; this\.input\.setDefaultCursor\('grabbing'\)/)
-    expect(drag).toMatch(/const endDrag = \(\) => \{ dragging = false; downAt = null; last = null; this\.input\.setDefaultCursor\('grab'\) \}/)
-    expect(drag).toMatch(/this\.input\.on\('pointerup', endDrag\)/)
+    expect(drag).toMatch(/const endDrag = \(\) => \{ dragging = false; downAt = null; last = null; this\.pendingSelect = null; this\.input\.setDefaultCursor\('grab'\) \}/)
+    // pointerup also settles a pending sprite selection (only when
+    // no drag started — see sprite-drag-select.test.ts), then ends
+    // the drag exactly as before.
+    expect(drag).toMatch(/this\.input\.on\('pointerup', \(\) => \{ if \(!dragging && this\.pendingSelect && engine\.agents\.some\(a => a\.id === this\.pendingSelect\)\) useUI\.getState\(\)\.select\(this\.pendingSelect\); endDrag\(\) \}\)/)
     expect(drag).toMatch(/this\.input\.on\('pointerupoutside', endDrag\)/)
     expect(drag).toMatch(/this\.input\.setDefaultCursor\('grab'\)/)
     // The old unconditional forms must be gone, not shadowed.
