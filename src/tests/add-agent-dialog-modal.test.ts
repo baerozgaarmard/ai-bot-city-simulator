@@ -18,8 +18,12 @@ describe('Add Agent dialog behaves as the modal it declares', () => {
     // (Cancel and a successful Create included).
     const fs = await import('node:fs'); const path = await import('node:path')
     const app = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
-    // The overlay wires the keyboard handler and backdrop close.
-    expect(app).toMatch(/role="dialog" aria-modal="true" aria-label="Add agent" onKeyDown=\{onDialogKey\} onClick=\{e => \{ if \(e\.target === e\.currentTarget\) closeAdd\(\) \}\}/)
+    // The overlay wires the backdrop close; the keyboard handler
+    // listens on document while the dialog is open (see
+    // add-agent-dialog-focus-loss.test.ts for why it cannot be the
+    // overlay's onKeyDown).
+    expect(app).toMatch(/role="dialog" aria-modal="true" aria-label="Add agent" onClick=\{e => \{ if \(e\.target === e\.currentTarget\) closeAdd\(\) \}\}/)
+    expect(app).toMatch(/document\.addEventListener\('keydown', onDialogKey\)/)
     // Escape closes; Tab wraps at both ends of the focusable list.
     expect(app).toMatch(/if \(e\.key === 'Escape'\) \{ e\.preventDefault\(\); closeAdd\(\); return \}/)
     expect(app).toMatch(/querySelectorAll<HTMLElement>\('input, select, button'\)/)

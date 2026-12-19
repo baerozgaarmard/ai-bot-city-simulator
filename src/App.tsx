@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Pause, Play, Plus, Users, MapPin, Brain, ListOrdered, Settings as SettingsIcon, Building2, Save, FolderOpen, RotateCcw } from 'lucide-react'
 import CityView from './components/CityView'
 import AgentAvatar from './components/AgentAvatar'
@@ -24,15 +24,33 @@ export default function App() {
   // and closing returns focus to the Add Agent button that opened
   // it instead of dropping it on <body>.
   const closeAdd = () => { setShowAdd(false); addBtnRef.current?.focus() }
-  const onDialogKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape') { e.preventDefault(); closeAdd(); return }
-    if (e.key !== 'Tab') return
-    const focusables = [...e.currentTarget.querySelectorAll<HTMLElement>('input, select, button')]
-    if (!focusables.length) return
-    const first = focusables[0], last = focusables[focusables.length - 1]
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
-  }
+  // The key handler listens on document, not on the overlay div:
+  // as the div's onKeyDown it only fired while focus was inside
+  // the dialog, and clicking the dialog title (or any
+  // non-focusable part of the panel) drops focus to <body> —
+  // Escape then left the aria-modal dialog open and Shift+Tab
+  // walked backwards out of it to the inspector controls behind
+  // the overlay (sociability slider, Reset/Pause Agent, View
+  // Memories, Follow in City), all operable with the modal up,
+  // measured in a browser probe. On document, Escape closes the
+  // dialog wherever focus sits, and a Tab with focus outside the
+  // dialog's controls is pulled back to the first (Shift+Tab:
+  // last) one instead of escaping.
+  useEffect(() => {
+    if (!showAdd) return
+    const onDialogKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeAdd(); return }
+      if (e.key !== 'Tab') return
+      const focusables = [...(document.querySelector('[role="dialog"]')?.querySelectorAll<HTMLElement>('input, select, button') ?? [])]
+      if (!focusables.length) return
+      const first = focusables[0], last = focusables[focusables.length - 1]
+      if (!focusables.includes(document.activeElement as HTMLElement)) { e.preventDefault(); (e.shiftKey ? last : first).focus() }
+      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onDialogKey)
+    return () => document.removeEventListener('keydown', onDialogKey)
+  }, [showAdd])
   const [form, setForm] = useState({ name: '', role: 'Software Developer', locationId: 'cafe', energy: 80, mood: 70, sociability: 60 })
   const [formError, setFormError] = useState('')
   const sel = selectedAgent()
@@ -412,7 +430,7 @@ export default function App() {
         {ui.rightCollapsed && sel && <button className="w-8 shrink-0 border-l border-gray-800 text-xs min-h-[44px] [writing-mode:vertical-rl] max-lg:relative max-lg:z-50 max-lg:bg-[#0a0a0b]" aria-label="Show agent inspector panel" onClick={() => ui.set(openRight())}>◀ Inspector</button>}
       </div>
       {showAdd && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50" role="dialog" aria-modal="true" aria-label="Add agent" onKeyDown={onDialogKey} onClick={e => { if (e.target === e.currentTarget) closeAdd() }}>
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50" role="dialog" aria-modal="true" aria-label="Add agent" onClick={e => { if (e.target === e.currentTarget) closeAdd() }}>
           {/* The panel caps its height as well as its width and
               scrolls inside itself: uncapped it measures 464px, so
               on an 844x390 landscape phone the centred panel spanned
