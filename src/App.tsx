@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Pause, Play, Plus, Users, MapPin, Brain, ListOrdered, Settings as SettingsIcon, Building2, Save, FolderOpen, RotateCcw } from 'lucide-react'
 import CityView from './components/CityView'
 import AgentAvatar from './components/AgentAvatar'
@@ -15,6 +15,24 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 
 export default function App() {
   const ui = useUI(); const [showAdd, setShowAdd] = useState(false)
+  const addBtnRef = useRef<HTMLButtonElement>(null)
+  // The dialog declares aria-modal, so it must behave as one: Escape
+  // and a backdrop click close it, Tab cycles inside it instead of
+  // walking out to the header controls behind the overlay (Pause,
+  // the speed buttons and Add Agent itself were all reachable and
+  // operable with the dialog open, measured in a browser probe),
+  // and closing returns focus to the Add Agent button that opened
+  // it instead of dropping it on <body>.
+  const closeAdd = () => { setShowAdd(false); addBtnRef.current?.focus() }
+  const onDialogKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') { e.preventDefault(); closeAdd(); return }
+    if (e.key !== 'Tab') return
+    const focusables = [...e.currentTarget.querySelectorAll<HTMLElement>('input, select, button')]
+    if (!focusables.length) return
+    const first = focusables[0], last = focusables[focusables.length - 1]
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+  }
   const [form, setForm] = useState({ name: '', role: 'Software Developer', locationId: 'cafe', energy: 80, mood: 70, sociability: 60 })
   const [formError, setFormError] = useState('')
   const sel = selectedAgent()
@@ -90,7 +108,7 @@ export default function App() {
     // clears filters for the world it just replaced. The name field
     // resets too: it kept the created name, so reopening the dialog and
     // clicking Create only produced the duplicate-name error.
-    setShowAdd(false); setFormError(''); setForm(f => ({ ...f, name: '' }))
+    closeAdd(); setFormError(''); setForm(f => ({ ...f, name: '' }))
     ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', ...openRight() }); ui.select(created.id); ui.sync()
   }
   // Save must report a failure, not fail silently: saveWorld rejects when
@@ -141,7 +159,7 @@ export default function App() {
         <h1 className="font-bold text-lg">AI Bot City Simulator <span className="text-xs text-gray-400">v0.1 · Smallville</span></h1>
         <button className="px-3 py-1 rounded bg-gray-800 hover:bg-gray-700" onClick={() => ui.set({ paused: !ui.paused })} aria-label="Pause or resume">{ui.paused ? <Play size={16} /> : <Pause size={16} />}</button>
         {[1, 2, 4, 8].map(s => <button key={s} className={`px-2 py-1 rounded ${ui.speed === s ? 'bg-emerald-600' : 'bg-gray-800'}`} onClick={() => ui.set({ speed: s })}>{s}x</button>)}
-        <button className="px-3 py-1 rounded bg-emerald-700 hover:bg-emerald-600 flex items-center gap-1" onClick={() => setShowAdd(true)}><Plus size={16} /> Add Agent</button>
+        <button ref={addBtnRef} className="px-3 py-1 rounded bg-emerald-700 hover:bg-emerald-600 flex items-center gap-1" onClick={() => setShowAdd(true)}><Plus size={16} /> Add Agent</button>
         <button className="px-2 py-1 rounded bg-gray-800 flex items-center gap-1" onClick={doSave}><Save size={14} /> Save</button>
         <button className="px-2 py-1 rounded bg-gray-800 flex items-center gap-1" onClick={doLoad}><FolderOpen size={14} /> Load</button>
         <button className="px-2 py-1 rounded bg-gray-800 flex items-center gap-1" onClick={doReset}><RotateCcw size={14} /> Reset</button>
@@ -394,7 +412,7 @@ export default function App() {
         {ui.rightCollapsed && sel && <button className="w-8 shrink-0 border-l border-gray-800 text-xs min-h-[44px] [writing-mode:vertical-rl] max-lg:relative max-lg:z-50 max-lg:bg-[#0a0a0b]" aria-label="Show agent inspector panel" onClick={() => ui.set(openRight())}>◀ Inspector</button>}
       </div>
       {showAdd && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50" role="dialog" aria-modal="true" aria-label="Add agent">
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50" role="dialog" aria-modal="true" aria-label="Add agent" onKeyDown={onDialogKey} onClick={e => { if (e.target === e.currentTarget) closeAdd() }}>
           {/* The panel caps its height as well as its width and
               scrolls inside itself: uncapped it measures 464px, so
               on an 844x390 landscape phone the centred panel spanned
@@ -411,7 +429,7 @@ export default function App() {
             <label className="block text-sm">Mood: {form.mood}<input type="range" min={0} max={100} value={form.mood} onChange={e => setForm({ ...form, mood: Number(e.target.value) })} className="w-full" /></label>
             <label className="block text-sm">Sociability: {form.sociability}<input type="range" min={0} max={100} value={form.sociability} onChange={e => setForm({ ...form, sociability: Number(e.target.value) })} className="w-full" /></label>
             {formError && <p className="text-red-400 text-sm" role="alert">{formError}</p>}
-            <div className="flex gap-2 justify-end"><button className="px-3 py-1 bg-gray-800 rounded" onClick={() => setShowAdd(false)}>Cancel</button><button className="px-3 py-1 bg-emerald-700 rounded" onClick={submitAdd}>Create Agent</button></div>
+            <div className="flex gap-2 justify-end"><button className="px-3 py-1 bg-gray-800 rounded" onClick={closeAdd}>Cancel</button><button className="px-3 py-1 bg-emerald-700 rounded" onClick={submitAdd}>Create Agent</button></div>
           </div>
         </div>
       )}

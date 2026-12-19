@@ -1,0 +1,34 @@
+import { describe, it, expect } from 'vitest'
+
+// NOTE: App.tsx cannot be rendered in node, so this checks the actual
+// App source, as the other dialog tests do, against behaviour measured
+// in a browser probe.
+describe('Add Agent dialog behaves as the modal it declares', () => {
+  it('Escape/backdrop close it, Tab cycles inside, focus returns to Add Agent', async () => {
+    // Regression: the overlay declared aria-modal="true" but nothing
+    // enforced it. Escape left the dialog open, and Tab walked
+    // straight out of the last field to <body> and then the header
+    // controls behind the overlay — Pause, the speed buttons and
+    // Add Agent itself, all reachable and operable while the
+    // "modal" was up (browser probe, 1024x768). A backdrop click did
+    // nothing either, and closing dropped focus on <body>. The
+    // dialog now handles Escape, cycles Tab between its first and
+    // last focusable controls, closes on a backdrop click, and
+    // returns focus to the Add Agent button on every close path
+    // (Cancel and a successful Create included).
+    const fs = await import('node:fs'); const path = await import('node:path')
+    const app = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
+    // The overlay wires the keyboard handler and backdrop close.
+    expect(app).toMatch(/role="dialog" aria-modal="true" aria-label="Add agent" onKeyDown=\{onDialogKey\} onClick=\{e => \{ if \(e\.target === e\.currentTarget\) closeAdd\(\) \}\}/)
+    // Escape closes; Tab wraps at both ends of the focusable list.
+    expect(app).toMatch(/if \(e\.key === 'Escape'\) \{ e\.preventDefault\(\); closeAdd\(\); return \}/)
+    expect(app).toMatch(/querySelectorAll<HTMLElement>\('input, select, button'\)/)
+    expect(app).toMatch(/e\.shiftKey && document\.activeElement === first/)
+    expect(app).toMatch(/!e\.shiftKey && document\.activeElement === last/)
+    // Every close path returns focus to the button that opened it.
+    expect(app).toMatch(/const closeAdd = \(\) => \{ setShowAdd\(false\); addBtnRef\.current\?\.focus\(\) \}/)
+    expect(app).toMatch(/<button ref=\{addBtnRef\}[^>]*onClick=\{\(\) => setShowAdd\(true\)\}/)
+    expect(app).toMatch(/onClick=\{closeAdd\}>Cancel<\/button>/)
+    expect(app).not.toMatch(/setShowAdd\(false\)[^\n]*Cancel/)
+  })
+})
