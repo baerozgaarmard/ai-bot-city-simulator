@@ -31,7 +31,7 @@ describe('Add Agent dialog behaves as the modal it declares', () => {
     expect(app).toMatch(/!e\.shiftKey && document\.activeElement === last/)
     // Every close path returns focus to the button that opened it.
     expect(app).toMatch(/const closeAdd = \(\) => \{ setShowAdd\(false\); addBtnRef\.current\?\.focus\(\) \}/)
-    expect(app).toMatch(/<button ref=\{addBtnRef\}[^>]*onClick=\{\(\) => setShowAdd\(true\)\}/)
+    expect(app).toMatch(/<button ref=\{addBtnRef\}[^>]*onClick=\{\(\) => \{ setFormError\(''\); setShowAdd\(true\) \}\}/)
     expect(app).toMatch(/onClick=\{closeAdd\}>Cancel<\/button>/)
     expect(app).not.toMatch(/setShowAdd\(false\)[^\n]*Cancel/)
   })

@@ -53,6 +53,15 @@ export default function App() {
   }, [showAdd])
   const [form, setForm] = useState({ name: '', role: 'Software Developer', locationId: 'cafe', energy: 80, mood: 70, sociability: 60 })
   const [formError, setFormError] = useState('')
+  // A validation error belongs to the submit attempt that produced
+  // it, so any edit to the form clears it: it used to survive until
+  // the next submit, so pressing Enter with an empty name and then
+  // typing a valid one left "Name is required." sitting under the
+  // filled field, and Cancel + reopen showed it again above the
+  // retained name before anything was attempted in the fresh dialog
+  // (the Add Agent button clears it on open for that path, where the
+  // form itself never changes), measured in a browser probe.
+  useEffect(() => { setFormError('') }, [form])
   const sel = selectedAgent()
   // Below lg the panels are drawers over the main pane, so a view
   // switch that leaves one open lands underneath it: on a 390px
@@ -177,7 +186,7 @@ export default function App() {
         <h1 className="font-bold text-lg">AI Bot City Simulator <span className="text-xs text-gray-400">v0.1 · Smallville</span></h1>
         <button className="px-3 py-1 rounded bg-gray-800 hover:bg-gray-700" onClick={() => ui.set({ paused: !ui.paused })} aria-label="Pause or resume">{ui.paused ? <Play size={16} /> : <Pause size={16} />}</button>
         {[1, 2, 4, 8].map(s => <button key={s} className={`px-2 py-1 rounded ${ui.speed === s ? 'bg-emerald-600' : 'bg-gray-800'}`} onClick={() => ui.set({ speed: s })}>{s}x</button>)}
-        <button ref={addBtnRef} className="px-3 py-1 rounded bg-emerald-700 hover:bg-emerald-600 flex items-center gap-1" onClick={() => setShowAdd(true)}><Plus size={16} /> Add Agent</button>
+        <button ref={addBtnRef} className="px-3 py-1 rounded bg-emerald-700 hover:bg-emerald-600 flex items-center gap-1" onClick={() => { setFormError(''); setShowAdd(true) }}><Plus size={16} /> Add Agent</button>
         <button className="px-2 py-1 rounded bg-gray-800 flex items-center gap-1" onClick={doSave}><Save size={14} /> Save</button>
         <button className="px-2 py-1 rounded bg-gray-800 flex items-center gap-1" onClick={doLoad}><FolderOpen size={14} /> Load</button>
         <button className="px-2 py-1 rounded bg-gray-800 flex items-center gap-1" onClick={doReset}><RotateCcw size={14} /> Reset</button>
