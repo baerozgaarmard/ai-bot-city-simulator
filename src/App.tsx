@@ -28,6 +28,18 @@ export default function App() {
   const rightToggleRef = useRef<HTMLButtonElement>(null)
   const consoleToggleRef = useRef<HTMLButtonElement>(null)
   const toggleFocus = (ref: { current: HTMLButtonElement | null }, patch: Parameters<typeof ui.set>[0]) => { ui.set(patch); requestAnimationFrame(() => ref.current?.focus()) }
+  // Three view-switch buttons unmount themselves when activated, so
+  // keyboard focus fell to <body> and the next Tab restarted from
+  // the header, measured in a browser probe: Locations' "Focus in
+  // City" switches to the City view, unmounting the Locations list
+  // (1400x900), and the inspector's "Follow in City" / "View
+  // Memories" unmount below lg, where the view switch closes the
+  // drawers (390x844; at lg and up the inspector stays mounted and
+  // focus stays put). The destination view's nav button is always
+  // mounted, so focus lands there — the same rescue toggleFocus
+  // does for the panel pairs.
+  const viewBtnRefs = useRef<Record<string, HTMLButtonElement | null>>({})
+  const focusView = (view: string) => requestAnimationFrame(() => viewBtnRefs.current[view]?.focus())
   // The dialog declares aria-modal, so it must behave as one: Escape
   // and a backdrop click close it, Tab cycles inside it instead of
   // walking out to the header controls behind the overlay (Pause,
@@ -218,7 +230,7 @@ export default function App() {
             keeps every button reachable by scrolling the nav alone;
             at ordinary heights nothing overflows and it is unchanged. */}
         <nav className="w-14 border-r border-gray-800 flex flex-col items-center py-2 gap-1 shrink-0 overflow-y-auto" aria-label="Main navigation">
-          {VIEWS.map(v => <button key={v.id} title={v.label} className={`p-2 rounded ${ui.view === v.id ? 'bg-gray-800 text-emerald-400' : 'text-gray-400 hover:bg-gray-800'}`} onClick={() => ui.set({ view: v.id, ...closeDrawers() })}><v.icon size={20} /></button>)}
+          {VIEWS.map(v => <button key={v.id} ref={el => { viewBtnRefs.current[v.id] = el }} title={v.label} className={`p-2 rounded ${ui.view === v.id ? 'bg-gray-800 text-emerald-400' : 'text-gray-400 hover:bg-gray-800'}`} onClick={() => ui.set({ view: v.id, ...closeDrawers() })}><v.icon size={20} /></button>)}
         </nav>
         {!ui.leftCollapsed && (
           // Below lg this is a drawer over the city, not an in-flow
@@ -321,7 +333,7 @@ export default function App() {
                   sm the row stacks instead, so the description gets
                   the full row width rather than the 50px sliver a
                   fixed 110px button would leave it at 320px. */}
-              {ui.view === 'Locations' && <div><h2 className="text-xl font-bold mb-3">Locations</h2>{LOCATIONS.map(l => <div key={l.id} className="py-2 border-b border-gray-800 flex max-sm:flex-col sm:justify-between gap-2"><span className="min-w-0">{l.name} ({l.type}) — entrance ({l.entrance.x}, {l.entrance.y}) — actions: {l.actions.join(', ')}</span><button className="px-2 py-1 bg-gray-800 rounded shrink-0 self-start whitespace-nowrap" onClick={() => { ui.set({ view: 'City', ...closeDrawers() }); focusLocation(l.id) }}>Focus in City</button></div>)}</div>}
+              {ui.view === 'Locations' && <div><h2 className="text-xl font-bold mb-3">Locations</h2>{LOCATIONS.map(l => <div key={l.id} className="py-2 border-b border-gray-800 flex max-sm:flex-col sm:justify-between gap-2"><span className="min-w-0">{l.name} ({l.type}) — entrance ({l.entrance.x}, {l.entrance.y}) — actions: {l.actions.join(', ')}</span><button className="px-2 py-1 bg-gray-800 rounded shrink-0 self-start whitespace-nowrap" onClick={() => { ui.set({ view: 'City', ...closeDrawers() }); focusLocation(l.id); focusView('City') }}>Focus in City</button></div>)}</div>}
               {/* A memory row must name its owner, and search must match
                   the owner and participants, not just the summary:
                   tryPair's relationship summary names only the other
@@ -421,7 +433,7 @@ export default function App() {
             <p className="text-sm mt-2">Thought: “{sel.thought}”</p>
             {(['energy', 'hunger', 'mood', 'sociability', 'confidence'] as const).map(k => <p key={k} className="text-sm capitalize">{k}: {Math.round(sel[k])}%</p>)}
             <div className="flex flex-wrap gap-2 mt-3">
-              <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { ui.set({ view: 'City', ...closeDrawers() }); focusAgent(sel.id) }}>Follow in City</button>
+              <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { ui.set({ view: 'City', ...closeDrawers() }); focusAgent(sel.id); if (narrowAtLoad()) focusView('City') }}>Follow in City</button>
               {/* View Memories opens the Memories view filtered to this
                   agent: it used to switch views only, leaving whatever
                   search was already there (or none), so the button in
@@ -435,7 +447,7 @@ export default function App() {
                   "Diana" (168 rows listed for his 60 memories after
                   20,000 minutes). The name stays in the search box as
                   the filter's label; typing there clears the owner. */}
-              <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => ui.set({ view: 'Memories', memorySearch: sel.name, memoryOwnerId: sel.id, ...closeDrawers() })}>View Memories</button>
+              <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { ui.set({ view: 'Memories', memorySearch: sel.name, memoryOwnerId: sel.id, ...closeDrawers() }); if (narrowAtLoad()) focusView('Memories') }}>View Memories</button>
               <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { sel.paused = !sel.paused; ui.sync() }}>{sel.paused ? 'Resume Agent' : 'Pause Agent'}</button>
               <button className="px-2 py-1 bg-gray-800 rounded text-sm" onClick={() => { engine.resetAgent(sel.id); ui.sync() }}>Reset Agent</button>
             </div>
