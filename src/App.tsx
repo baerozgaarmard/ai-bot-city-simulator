@@ -287,10 +287,19 @@ export default function App() {
                   of drawer content — and the state select spanned
                   x 228..329, clipped off the screen, measured in a
                   browser probe. */}
+              {/* The filter selects and the event/memory searches
+                  carry aria-labels like the agent search above:
+                  without them the accessibility tree read three
+                  bare "combobox" entries with empty names (all
+                  showing "All"), so a screen-reader user could not
+                  tell which dropdown filtered by role, which by
+                  state and which by event category, and the two
+                  searches rested on their placeholders alone,
+                  measured in a browser probe. */}
               <div className="flex gap-2 mt-2">
-                <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1 min-w-0" value={ui.roleFilter} onChange={e => ui.set({ roleFilter: e.target.value })}><option>All</option>{[...new Set(agents.map(a => a.role))].map(r => <option key={r}>{r}</option>)}</select>
+                <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1 min-w-0" value={ui.roleFilter} aria-label="Filter agents by role" onChange={e => ui.set({ roleFilter: e.target.value })}><option>All</option>{[...new Set(agents.map(a => a.role))].map(r => <option key={r}>{r}</option>)}</select>
                 {/* State options are the engine's fixed state list, not the states agents are in right now: states churn constantly and every one is absent city-wide for long stretches (Conversing 87% of minutes, Commuting 93%, in a 20k-minute probe), so a derived list dropped the selected state mid-filter — the select went blank (its value matched no option) and the registry emptied to 'No agents match' while the header still showed 24 agents, minutes after the user picked the filter. The role select beside it stays derived: roles are open-ended (Add Agent takes free text) and never disappear live. */}
-                <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1 min-w-0" value={ui.stateFilter} onChange={e => ui.set({ stateFilter: e.target.value })}><option>All</option>{AGENT_STATES.map(s => <option key={s}>{s}</option>)}</select>
+                <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1 min-w-0" value={ui.stateFilter} aria-label="Filter agents by state" onChange={e => ui.set({ stateFilter: e.target.value })}><option>All</option>{AGENT_STATES.map(s => <option key={s}>{s}</option>)}</select>
               </div>
             </div>
             <div className="flex-1 min-h-32 overflow-auto p-2 space-y-1">
@@ -357,7 +366,7 @@ export default function App() {
                   improved…" with no way to tell it was Bob's. The
                   episodic summary names both parties, which is why
                   only the relationship half went missing. */}
-              {ui.view === 'Memories' && <div><h2 className="text-xl font-bold mb-3">Memories</h2><input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 mb-3" placeholder="Search memories…" value={ui.memorySearch} onChange={e => ui.set({ memorySearch: e.target.value, memoryOwnerId: null })} />{engine.memories.filter(m => { const q = ui.memorySearch.toLowerCase(); return (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && (!q || m.summary.toLowerCase().includes(q) || agentName(m.ownerId).toLowerCase().includes(q) || m.agentIds.some(id => agentName(id).toLowerCase().includes(q))) }).slice(0, 200).map(m => <p key={m.id} className="py-1 border-b border-gray-800 text-sm">[{m.type}] tick {m.tick}: {agentName(m.ownerId)} — {m.summary} — importance {m.importance}. Relevance: {engine.relevanceWhy(m)}</p>)}</div>}
+              {ui.view === 'Memories' && <div><h2 className="text-xl font-bold mb-3">Memories</h2><input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 mb-3" placeholder="Search memories…" value={ui.memorySearch} onChange={e => ui.set({ memorySearch: e.target.value, memoryOwnerId: null })} aria-label="Search memories" />{engine.memories.filter(m => { const q = ui.memorySearch.toLowerCase(); return (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && (!q || m.summary.toLowerCase().includes(q) || agentName(m.ownerId).toLowerCase().includes(q) || m.agentIds.some(id => agentName(id).toLowerCase().includes(q))) }).slice(0, 200).map(m => <p key={m.id} className="py-1 border-b border-gray-800 text-sm">[{m.type}] tick {m.tick}: {agentName(m.ownerId)} — {m.summary} — importance {m.importance}. Relevance: {engine.relevanceWhy(m)}</p>)}</div>}
               {ui.view === 'Event Log' && <div><h2 className="text-xl font-bold mb-3">Event Log</h2>{engine.events.filter(e => !ui.clearedEvents.has(e.id)).map(e => <p key={e.id} className="py-1 border-b border-gray-800 text-sm font-mono">[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}</div>}
               {ui.view === 'Settings' && <div className="space-y-3"><h2 className="text-xl font-bold">Settings</h2>
                 <label className="flex gap-2"><input type="checkbox" checked={ui.showThoughts} onChange={e => ui.set({ showThoughts: e.target.checked })} /> Thought labels</label>
@@ -421,9 +430,9 @@ export default function App() {
                   into the free space as before. */}
               <div className="flex flex-wrap gap-2 px-3 py-1 items-center border-b border-gray-800">
                 <span className="font-semibold text-sm shrink-0">Event Console</span>
-                <input className="bg-gray-900 border border-gray-700 rounded px-2 py-0.5 text-sm flex-1 basis-32 min-w-0" placeholder="Search events…" value={ui.consoleSearch} onChange={e => ui.set({ consoleSearch: e.target.value })} />
+                <input className="bg-gray-900 border border-gray-700 rounded px-2 py-0.5 text-sm flex-1 basis-32 min-w-0" placeholder="Search events…" value={ui.consoleSearch} onChange={e => ui.set({ consoleSearch: e.target.value })} aria-label="Search events" />
                 {/* Category options are the engine's emitted categories (EVENT_CATEGORIES), not a hardcoded list: the old list offered MEMORY and STATE, which no log() call ever produces, so either pick emptied the console permanently. */}
-                <select className="bg-gray-900 border border-gray-700 rounded text-sm min-w-0" value={ui.consoleCategory} onChange={e => ui.set({ consoleCategory: e.target.value })}><option>All</option>{EVENT_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
+                <select className="bg-gray-900 border border-gray-700 rounded text-sm min-w-0" value={ui.consoleCategory} aria-label="Filter events by category" onChange={e => ui.set({ consoleCategory: e.target.value })}><option>All</option>{EVENT_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
                 <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => { engine.clearEvents(); ui.set({ clearedEvents: new Set(engine.events.map(e => e.id)) }); ui.sync() }}>Clear</button>
                 <button ref={consoleToggleRef} className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => toggleFocus(consoleToggleRef, { consoleCollapsed: true })}>Collapse</button>
               </div>
