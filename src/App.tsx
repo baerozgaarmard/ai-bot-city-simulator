@@ -208,8 +208,19 @@ export default function App() {
     <div className="h-dvh w-screen flex flex-col bg-[#0a0a0b] text-gray-100 overflow-hidden">
       <header className="flex flex-wrap items-center gap-3 px-4 py-2 border-b border-gray-800 shrink-0">
         <h1 className="font-bold text-lg">AI Bot City Simulator <span className="text-xs text-gray-400">v0.1 · Smallville</span></h1>
-        <button className="px-3 py-1 rounded bg-gray-800 hover:bg-gray-700" onClick={() => ui.set({ paused: !ui.paused })} aria-label="Pause or resume">{ui.paused ? <Play size={16} /> : <Pause size={16} />}</button>
-        {[1, 2, 4, 8].map(s => <button key={s} className={`px-2 py-1 rounded ${ui.speed === s ? 'bg-emerald-600' : 'bg-gray-800'}`} onClick={() => ui.set({ speed: s })}>{s}x</button>)}
+        {/* Pause, speed and the current view (nav below) showed their
+            state only visually — the pause icon swapped under a static
+            "Pause or resume" label, the active speed and view were
+            just the emerald ones — so after pausing, picking 4x and
+            switching to Agents the accessibility tree was unchanged
+            and a screen-reader user could not tell whether the sim
+            was paused, which speed was running, or which view was
+            open, measured in a browser probe. The pause label names
+            the action it will take, the speed buttons carry
+            aria-pressed, and the open view's nav button carries
+            aria-current. */}
+        <button className="px-3 py-1 rounded bg-gray-800 hover:bg-gray-700" onClick={() => ui.set({ paused: !ui.paused })} aria-label={ui.paused ? 'Resume simulation' : 'Pause simulation'}>{ui.paused ? <Play size={16} /> : <Pause size={16} />}</button>
+        {[1, 2, 4, 8].map(s => <button key={s} aria-pressed={ui.speed === s} className={`px-2 py-1 rounded ${ui.speed === s ? 'bg-emerald-600' : 'bg-gray-800'}`} onClick={() => ui.set({ speed: s })}>{s}x</button>)}
         <button ref={addBtnRef} className="px-3 py-1 rounded bg-emerald-700 hover:bg-emerald-600 flex items-center gap-1" onClick={() => { setFormError(''); setShowAdd(true) }}><Plus size={16} /> Add Agent</button>
         <button className="px-2 py-1 rounded bg-gray-800 flex items-center gap-1" onClick={doSave}><Save size={14} /> Save</button>
         <button className="px-2 py-1 rounded bg-gray-800 flex items-center gap-1" onClick={doLoad}><FolderOpen size={14} /> Load</button>
@@ -230,7 +241,7 @@ export default function App() {
             keeps every button reachable by scrolling the nav alone;
             at ordinary heights nothing overflows and it is unchanged. */}
         <nav className="w-14 border-r border-gray-800 flex flex-col items-center py-2 gap-1 shrink-0 overflow-y-auto" aria-label="Main navigation">
-          {VIEWS.map(v => <button key={v.id} ref={el => { viewBtnRefs.current[v.id] = el }} title={v.label} className={`p-2 rounded ${ui.view === v.id ? 'bg-gray-800 text-emerald-400' : 'text-gray-400 hover:bg-gray-800'}`} onClick={() => ui.set({ view: v.id, ...closeDrawers() })}><v.icon size={20} /></button>)}
+          {VIEWS.map(v => <button key={v.id} ref={el => { viewBtnRefs.current[v.id] = el }} title={v.label} aria-label={v.label} aria-current={ui.view === v.id ? 'page' : undefined} className={`p-2 rounded ${ui.view === v.id ? 'bg-gray-800 text-emerald-400' : 'text-gray-400 hover:bg-gray-800'}`} onClick={() => ui.set({ view: v.id, ...closeDrawers() })}><v.icon size={20} /></button>)}
         </nav>
         {!ui.leftCollapsed && (
           // Below lg this is a drawer over the city, not an in-flow
