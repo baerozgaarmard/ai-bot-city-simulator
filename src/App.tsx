@@ -114,6 +114,30 @@ export default function App() {
   // one leaves the other as left.
   const openLeft = () => ({ leftCollapsed: false, ...(narrowAtLoad() ? { rightCollapsed: true } : {}) })
   const openRight = () => ({ rightCollapsed: false, ...(narrowAtLoad() ? { leftCollapsed: true } : {}) })
+  // The open helpers only guard the moment a panel opens; resizing
+  // (or rotating / zooming) across the breakpoint with both panels
+  // already open — the desktop default — left both drawers mounted
+  // below lg, the inspector (x 70..390 on a 390px phone) burying the
+  // registry (x 56..344) so its search box and Collapse panel button
+  // hit-tested to the inspector, measured in a browser probe after a
+  // 1400x900 -> 390x844 resize. A resize into narrow with both open
+  // collapses the registry, the drawer underneath, so the visible
+  // inspector does not move and the registry's reopen strip (above
+  // the drawers, max-lg:z-50) is the way back. Focus inside the
+  // registry is rescued to that strip instead of dropping to <body>,
+  // the same focus-return toggleFocus does; focus elsewhere, a
+  // single open panel, and wide resizes are all untouched.
+  useEffect(() => {
+    const onResize = () => {
+      const s = useUI.getState()
+      if (!narrowAtLoad() || s.leftCollapsed || s.rightCollapsed || !selectedAgent()) return
+      const focusInRegistry = leftToggleRef.current?.closest('aside')?.contains(document.activeElement)
+      s.set({ leftCollapsed: true })
+      if (focusInRegistry) requestAnimationFrame(() => leftToggleRef.current?.focus())
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
   const agents = engine.agents
   const agentName = (id: string) => agents.find(a => a.id === id)?.name ?? id
   const filtered = useMemo(() => agents.filter(a => (!ui.search || a.name.toLowerCase().includes(ui.search.toLowerCase())) && (ui.roleFilter === 'All' || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
