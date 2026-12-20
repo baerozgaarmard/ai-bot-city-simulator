@@ -26,8 +26,8 @@ describe('opening one panel drawer below lg closes the other', () => {
     expect(app).toMatch(/const openRight = \(\) => \(\{ rightCollapsed: false, \.\.\.\(narrowAtLoad\(\) \? \{ leftCollapsed: true \} : \{\}\) \}\)/)
     // Every handler that opens a panel goes through them: the two
     // reopen strips and Add Agent's submitAdd.
-    expect(app).toMatch(/aria-label="Show agent registry panel" onClick=\{\(\) => ui\.set\(openLeft\(\)\)\}/)
-    expect(app).toMatch(/aria-label="Show agent inspector panel" onClick=\{\(\) => ui\.set\(openRight\(\)\)\}/)
+    expect(app).toMatch(/aria-label="Show agent registry panel" ref=\{leftToggleRef\} onClick=\{\(\) => toggleFocus\(leftToggleRef, openLeft\(\)\)\}/)
+    expect(app).toMatch(/aria-label="Show agent inspector panel" ref=\{rightToggleRef\} onClick=\{\(\) => toggleFocus\(rightToggleRef, openRight\(\)\)\}/)
     expect(app).toMatch(/ui\.set\(\{ search: '', roleFilter: 'All', stateFilter: 'All', \.\.\.openRight\(\) \}\)/)
     // The reopen strips render above the drawers below lg, or the
     // open inspector drawer (x 70..390) covers the registry strip's

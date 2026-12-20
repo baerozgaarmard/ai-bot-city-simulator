@@ -16,6 +16,18 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 export default function App() {
   const ui = useUI(); const [showAdd, setShowAdd] = useState(false)
   const addBtnRef = useRef<HTMLButtonElement>(null)
+  // A panel/console toggle unmounts the very button that was clicked
+  // ("Collapse panel" is replaced by the reopen strip and vice versa,
+  // likewise the inspector and the event console), so keyboard focus
+  // fell to <body> on every toggle and the next Tab restarted from
+  // the header, measured in a browser probe. One ref per toggle pair
+  // — only one of the two buttons is mounted at a time — and the
+  // click focuses the counterpart the state change mounts, the same
+  // focus-return the Add Agent dialog already does on close.
+  const leftToggleRef = useRef<HTMLButtonElement>(null)
+  const rightToggleRef = useRef<HTMLButtonElement>(null)
+  const consoleToggleRef = useRef<HTMLButtonElement>(null)
+  const toggleFocus = (ref: { current: HTMLButtonElement | null }, patch: Parameters<typeof ui.set>[0]) => { ui.set(patch); requestAnimationFrame(() => ref.current?.focus()) }
   // The dialog declares aria-modal, so it must behave as one: Escape
   // and a backdrop click close it, Tab cycles inside it instead of
   // walking out to the header controls behind the overlay (Pause,
@@ -269,14 +281,14 @@ export default function App() {
               <p>Avg energy: {metrics.avgEnergy}% · Avg mood: {metrics.avgMood}%</p>
               <p>Events: {metrics.events} · Memories: {metrics.memories}</p>
               <p className="text-xs text-gray-400">Tick rate: measured in ticks (tick counter above); FPS / latency are unavailable in this local build and are not shown.</p>
-              <button className="text-xs underline" onClick={() => ui.set({ leftCollapsed: true })}>Collapse panel</button>
+              <button ref={leftToggleRef} className="text-xs underline" onClick={() => toggleFocus(leftToggleRef, { leftCollapsed: true })}>Collapse panel</button>
             </div>
           </aside>
         )}
         {/* Collapsed reopen strips are 32px vertical bars: as
             horizontal text buttons they took ~70-90px each, leaving
             a 390px phone a 185px city pane with both panels closed. */}
-        {ui.leftCollapsed && <button className="w-8 shrink-0 border-r border-gray-800 text-xs min-h-[44px] [writing-mode:vertical-rl] max-lg:relative max-lg:z-50 max-lg:bg-[#0a0a0b]" aria-label="Show agent registry panel" onClick={() => ui.set(openLeft())}>▶ Panels</button>}
+        {ui.leftCollapsed && <button className="w-8 shrink-0 border-r border-gray-800 text-xs min-h-[44px] [writing-mode:vertical-rl] max-lg:relative max-lg:z-50 max-lg:bg-[#0a0a0b]" aria-label="Show agent registry panel" ref={leftToggleRef} onClick={() => toggleFocus(leftToggleRef, openLeft())}>▶ Panels</button>}
         <main className="flex-1 relative min-w-0 flex flex-col">
           {/* The city and the alternate views share one slot above the
               console, both absolutely filling it. The city used to be
@@ -390,18 +402,18 @@ export default function App() {
                 {/* Category options are the engine's emitted categories (EVENT_CATEGORIES), not a hardcoded list: the old list offered MEMORY and STATE, which no log() call ever produces, so either pick emptied the console permanently. */}
                 <select className="bg-gray-900 border border-gray-700 rounded text-sm min-w-0" value={ui.consoleCategory} onChange={e => ui.set({ consoleCategory: e.target.value })}><option>All</option>{EVENT_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
                 <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => { engine.clearEvents(); ui.set({ clearedEvents: new Set(engine.events.map(e => e.id)) }); ui.sync() }}>Clear</button>
-                <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => ui.set({ consoleCollapsed: true })}>Collapse</button>
+                <button ref={consoleToggleRef} className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => toggleFocus(consoleToggleRef, { consoleCollapsed: true })}>Collapse</button>
               </div>
               <div className="flex-1 min-h-16 overflow-auto px-3 py-1 font-mono text-xs">
                 {consoleEvents.map(e => <p key={e.id}>[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}
               </div>
             </div>
           )}
-          {ui.consoleCollapsed && <button className="px-3 py-1 border-t border-gray-800 text-xs text-left" onClick={() => ui.set({ consoleCollapsed: false })}>▶ Show Event Console</button>}
+          {ui.consoleCollapsed && <button ref={consoleToggleRef} className="px-3 py-1 border-t border-gray-800 text-xs text-left" onClick={() => toggleFocus(consoleToggleRef, { consoleCollapsed: false })}>▶ Show Event Console</button>}
         </main>
         {!ui.rightCollapsed && sel && (
           <aside className="w-80 border-l border-gray-800 p-3 overflow-auto shrink-0 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:max-w-[85vw] max-lg:bg-[#0a0a0b] max-lg:shadow-2xl">
-            <div className="flex justify-between"><h2 className="font-semibold">Agent Inspector</h2><button className="text-xs underline" onClick={() => ui.set({ rightCollapsed: true })}>Collapse</button></div>
+            <div className="flex justify-between"><h2 className="font-semibold">Agent Inspector</h2><button ref={rightToggleRef} className="text-xs underline" onClick={() => toggleFocus(rightToggleRef, { rightCollapsed: true })}>Collapse</button></div>
             <div className="flex items-center gap-2 mt-2"><AgentAvatar role={sel.role} index={agents.indexOf(sel)} size={32} /><div><p className="font-bold">{sel.name}</p><p className="text-sm text-gray-400">{sel.role} · {sel.state}{sel.paused ? ' · Paused' : ''}</p></div></div>
             <p className="text-sm mt-3">Activity: {sel.activity}</p>
             <p className="text-sm">Position: ({Math.round(sel.pos.x)}, {Math.round(sel.pos.y)}) → Destination: {sel.dest ? `(${sel.dest.x}, ${sel.dest.y})` : '—'}</p>
@@ -436,7 +448,7 @@ export default function App() {
             <label className="block mt-4 text-sm">Sociability: {sel.personality.sociability}<input type="range" min={0} max={100} value={sel.personality.sociability} onChange={e => { engine.setSociability(sel.id, Number(e.target.value)); ui.sync() }} className="w-full" /></label>
           </aside>
         )}
-        {ui.rightCollapsed && sel && <button className="w-8 shrink-0 border-l border-gray-800 text-xs min-h-[44px] [writing-mode:vertical-rl] max-lg:relative max-lg:z-50 max-lg:bg-[#0a0a0b]" aria-label="Show agent inspector panel" onClick={() => ui.set(openRight())}>◀ Inspector</button>}
+        {ui.rightCollapsed && sel && <button className="w-8 shrink-0 border-l border-gray-800 text-xs min-h-[44px] [writing-mode:vertical-rl] max-lg:relative max-lg:z-50 max-lg:bg-[#0a0a0b]" aria-label="Show agent inspector panel" ref={rightToggleRef} onClick={() => toggleFocus(rightToggleRef, openRight())}>◀ Inspector</button>}
       </div>
       {showAdd && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50" role="dialog" aria-modal="true" aria-label="Add agent" onClick={e => { if (e.target === e.currentTarget) closeAdd() }}>
