@@ -303,7 +303,13 @@ export default function App() {
               </div>
             </div>
             <div className="flex-1 min-h-32 overflow-auto p-2 space-y-1">
-              {filtered.map(a => <button key={a.id} onClick={() => ui.select(a.id)} className={`w-full text-left p-2 rounded flex items-center gap-2 ${ui.selectedId === a.id ? 'bg-gray-800 ring-1 ring-emerald-500' : 'hover:bg-gray-900'}`}><AgentAvatar role={a.role} index={agents.indexOf(a)} size={24} /><span className="flex-1 min-w-0"><span className="block truncate font-medium">{a.name}</span><span className="block truncate text-xs text-gray-400">{a.role} · {a.state}{a.paused ? ' · Paused' : ''}</span></span><span className={`w-2 h-2 rounded-full ${a.paused ? 'bg-gray-500' : a.state === 'Idle' ? 'bg-amber-400' : 'bg-emerald-400'}`} title={a.paused ? `${a.state} (paused)` : a.state} /></button>)}
+              {/* The selected row carries aria-current, not just the
+                  emerald ring: Alice, the agent the inspector opens
+                  on, differed from every other row only by those ring
+                  classes (aria-current/pressed/selected all null in a
+                  browser probe), so a screen-reader user could not
+                  tell which agent was selected. */}
+              {filtered.map(a => <button key={a.id} onClick={() => ui.select(a.id)} aria-current={ui.selectedId === a.id ? 'true' : undefined} className={`w-full text-left p-2 rounded flex items-center gap-2 ${ui.selectedId === a.id ? 'bg-gray-800 ring-1 ring-emerald-500' : 'hover:bg-gray-900'}`}><AgentAvatar role={a.role} index={agents.indexOf(a)} size={24} /><span className="flex-1 min-w-0"><span className="block truncate font-medium">{a.name}</span><span className="block truncate text-xs text-gray-400">{a.role} · {a.state}{a.paused ? ' · Paused' : ''}</span></span><span className={`w-2 h-2 rounded-full ${a.paused ? 'bg-gray-500' : a.state === 'Idle' ? 'bg-amber-400' : 'bg-emerald-400'}`} title={a.paused ? `${a.state} (paused)` : a.state} /></button>)}
               {filtered.length === 0 && <p className="text-sm text-gray-400 p-2">No agents match this search/filter.</p>}
             </div>
             <div className="p-3 border-t border-gray-800 text-sm space-y-1 shrink-0">
@@ -352,8 +358,12 @@ export default function App() {
                   shrinks (min-w-0) into the remaining width. Below
                   sm the row stacks instead, so the description gets
                   the full row width rather than the 50px sliver a
-                  fixed 110px button would leave it at 320px. */}
-              {ui.view === 'Locations' && <div><h2 className="text-xl font-bold mb-3">Locations</h2>{LOCATIONS.map(l => <div key={l.id} className="py-2 border-b border-gray-800 flex max-sm:flex-col sm:justify-between gap-2"><span className="min-w-0">{l.name} ({l.type}) — entrance ({l.entrance.x}, {l.entrance.y}) — actions: {l.actions.join(', ')}</span><button className="px-2 py-1 bg-gray-800 rounded shrink-0 self-start whitespace-nowrap" onClick={() => { ui.set({ view: 'City', ...closeDrawers() }); focusLocation(l.id); focusView('City') }}>Focus in City</button></div>)}</div>}
+                  fixed 110px button would leave it at 320px. Its
+                  aria-label names the location: all 8 buttons read
+                  the identical "Focus in City" in a browser probe, so
+                  a screen-reader user tabbing the list could not tell
+                  which location each one would centre. */}
+              {ui.view === 'Locations' && <div><h2 className="text-xl font-bold mb-3">Locations</h2>{LOCATIONS.map(l => <div key={l.id} className="py-2 border-b border-gray-800 flex max-sm:flex-col sm:justify-between gap-2"><span className="min-w-0">{l.name} ({l.type}) — entrance ({l.entrance.x}, {l.entrance.y}) — actions: {l.actions.join(', ')}</span><button className="px-2 py-1 bg-gray-800 rounded shrink-0 self-start whitespace-nowrap" aria-label={`Focus ${l.name} in City`} onClick={() => { ui.set({ view: 'City', ...closeDrawers() }); focusLocation(l.id); focusView('City') }}>Focus in City</button></div>)}</div>}
               {/* A memory row must name its owner, and search must match
                   the owner and participants, not just the summary:
                   tryPair's relationship summary names only the other

@@ -29,7 +29,7 @@ describe('Locations Focus button keeps its natural size', () => {
     const app = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
     expect(app).toMatch(/className="py-2 border-b border-gray-800 flex max-sm:flex-col sm:justify-between gap-2"/)
     expect(app).toMatch(/<span className="min-w-0">\{l\.name\}/)
-    expect(app).toMatch(/className="px-2 py-1 bg-gray-800 rounded shrink-0 self-start whitespace-nowrap" onClick=\{\(\) => \{ ui\.set\(\{ view: 'City', \.\.\.closeDrawers\(\) \}\); focusLocation\(l\.id\); focusView\('City'\) \}\}>Focus in City<\/button>/)
+    expect(app).toMatch(/className="px-2 py-1 bg-gray-800 rounded shrink-0 self-start whitespace-nowrap" aria-label=\{`Focus \$\{l\.name\} in City`\} onClick=\{\(\) => \{ ui\.set\(\{ view: 'City', \.\.\.closeDrawers\(\) \}\); focusLocation\(l\.id\); focusView\('City'\) \}\}>Focus in City<\/button>/)
     // Squeeze arithmetic from the probe: the old button held 59px
     // (its longest word plus padding) against its 110px natural
     // width at every probed width below 1920px.
