@@ -343,7 +343,13 @@ export default function App() {
               <p>Avg energy: {metrics.avgEnergy}% · Avg mood: {metrics.avgMood}%</p>
               <p>Events: {metrics.events} · Memories: {metrics.memories}</p>
               <p className="text-xs text-gray-400">Tick rate: measured in ticks (tick counter above); FPS / latency are unavailable in this local build and are not shown.</p>
-              <button ref={leftToggleRef} className="text-xs underline" onClick={() => toggleFocus(leftToggleRef, { leftCollapsed: true })}>Collapse panel</button>
+              {/* The collapse buttons name what they collapse, mirroring
+                  their reopen strips ("Show agent registry panel" etc.):
+                  the inspector and console both read just "Collapse"
+                  and this one "Collapse panel", so a screen-reader
+                  user could not tell them apart in a button list,
+                  measured in a browser probe. Visible text unchanged. */}
+              <button ref={leftToggleRef} className="text-xs underline" aria-label="Collapse agent registry panel" onClick={() => toggleFocus(leftToggleRef, { leftCollapsed: true })}>Collapse panel</button>
             </div>
           </aside>
         )}
@@ -468,7 +474,7 @@ export default function App() {
                 {/* Category options are the engine's emitted categories (EVENT_CATEGORIES), not a hardcoded list: the old list offered MEMORY and STATE, which no log() call ever produces, so either pick emptied the console permanently. */}
                 <select className="bg-gray-900 border border-gray-700 rounded text-sm min-w-0" value={ui.consoleCategory} aria-label="Filter events by category" onChange={e => ui.set({ consoleCategory: e.target.value })}><option>All</option>{EVENT_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
                 <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => { engine.clearEvents(); ui.set({ clearedEvents: new Set(engine.events.map(e => e.id)) }); ui.sync() }}>Clear</button>
-                <button ref={consoleToggleRef} className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => toggleFocus(consoleToggleRef, { consoleCollapsed: true })}>Collapse</button>
+                <button ref={consoleToggleRef} className="text-xs px-2 py-1 bg-gray-800 rounded" aria-label="Collapse event console" onClick={() => toggleFocus(consoleToggleRef, { consoleCollapsed: true })}>Collapse</button>
               </div>
               <div className="flex-1 min-h-16 overflow-auto px-3 py-1 font-mono text-xs">
                 {consoleEvents.map(e => <p key={e.id}>[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}
@@ -479,7 +485,7 @@ export default function App() {
         </main>
         {!ui.rightCollapsed && sel && (
           <aside className="w-80 border-l border-gray-800 p-3 overflow-auto shrink-0 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:max-w-[85vw] max-lg:bg-[#0a0a0b] max-lg:shadow-2xl">
-            <div className="flex justify-between"><h2 className="font-semibold">Agent Inspector</h2><button ref={rightToggleRef} className="text-xs underline" onClick={() => toggleFocus(rightToggleRef, { rightCollapsed: true })}>Collapse</button></div>
+            <div className="flex justify-between"><h2 className="font-semibold">Agent Inspector</h2><button ref={rightToggleRef} className="text-xs underline" aria-label="Collapse agent inspector panel" onClick={() => toggleFocus(rightToggleRef, { rightCollapsed: true })}>Collapse</button></div>
             <div className="flex items-center gap-2 mt-2"><AgentAvatar role={sel.role} index={agents.indexOf(sel)} size={32} /><div><p className="font-bold">{sel.name}</p><p className="text-sm text-gray-400">{sel.role} · {sel.state}{sel.paused ? ' · Paused' : ''}</p></div></div>
             <p className="text-sm mt-3">Activity: {sel.activity}</p>
             <p className="text-sm">Position: ({Math.round(sel.pos.x)}, {Math.round(sel.pos.y)}) → Destination: {sel.dest ? `(${sel.dest.x}, ${sel.dest.y})` : '—'}</p>
