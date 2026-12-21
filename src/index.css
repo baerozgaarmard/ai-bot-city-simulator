@@ -1,2 +1,9 @@
 @import "tailwindcss";
+/* The UI is dark-only, so declare it: without a color scheme the
+   browser draws its light-scheme focus outline — measured
+   rgb(16, 16, 16) on this near-black background, i.e. keyboard
+   focus was invisible on every control — and renders native
+   scrollbars and form controls light. color-scheme: dark flips
+   the UA outline to rgb(238, 238, 238) and matches the rest. */
+:root { color-scheme: dark; }
 body { background: #0a0a0b; color: #e5e7eb; font-family: ui-sans-system, system-ui, sans-serif; }
