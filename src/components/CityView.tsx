@@ -64,9 +64,26 @@ export default function CityView() {
     else if (e.key === '-' || e.key === '_') { e.preventDefault(); import('../city/PhaserScene').then(s => s.zoomCamera(0.8)) }
   }
   return (
-    <div ref={ref} className="w-full h-full min-h-0 bg-[#0a0a0b]" role="region" tabIndex={0} aria-label="City viewport. Use arrow keys to pan, plus and minus keys to zoom." onKeyDown={onCityKey}>
+    <div ref={ref} className="relative w-full h-full min-h-0 bg-[#0a0a0b]" role="region" tabIndex={0} aria-label="City viewport. Use arrow keys to pan, plus and minus keys to zoom." onKeyDown={onCityKey}>
       {status === 'loading' && <p className="p-4 text-sm text-gray-300" role="status">Loading city…</p>}
       {status === 'error' && <p className="p-4 text-sm text-red-400" role="alert">City could not load. Try reloading the page — the agent list and controls above still work.</p>}
+      {/* On-screen zoom for touch: zoom was the wheel and the +/-
+          keys, neither of which a phone has, and there is no pinch
+          handler, so on a 390x844 touch probe the button list held
+          no zoom control at all and the fitted district view was
+          the only zoom a touch user could ever see (Follow/Focus/
+          Reset Camera centre or refit, they do not zoom). Two 44px
+          buttons over the canvas corner drive the same zoomCamera
+          the keys do, centre-anchored within the wheel's clamp;
+          they sit above the canvas (z-10) so a tap lands on the
+          button, not the pan drag, and only once the city is
+          ready, so they never offer a zoom that cannot happen. */}
+      {status === 'ready' && (
+        <div className="absolute right-2 top-2 z-10 flex flex-col gap-1">
+          <button className="w-11 h-11 rounded bg-gray-800/90 text-lg leading-none hover:bg-gray-700" aria-label="Zoom in" onClick={() => import('../city/PhaserScene').then(s => s.zoomCamera(1.25))}>+</button>
+          <button className="w-11 h-11 rounded bg-gray-800/90 text-lg leading-none hover:bg-gray-700" aria-label="Zoom out" onClick={() => import('../city/PhaserScene').then(s => s.zoomCamera(0.8))}>−</button>
+        </div>
+      )}
     </div>
   )
 }
