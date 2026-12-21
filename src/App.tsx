@@ -333,7 +333,14 @@ export default function App() {
                   classes (aria-current/pressed/selected all null in a
                   browser probe), so a screen-reader user could not
                   tell which agent was selected. */}
-              {filtered.map(a => <button key={a.id} onClick={() => ui.select(a.id)} aria-current={ui.selectedId === a.id ? 'true' : undefined} className={`w-full text-left p-2 rounded flex items-center gap-2 ${ui.selectedId === a.id ? 'bg-gray-800 ring-1 ring-emerald-500' : 'hover:bg-gray-900'}`}><AgentAvatar role={a.role} index={agents.indexOf(a)} size={24} /><span className="flex-1 min-w-0"><span className="block truncate font-medium">{a.name}</span><span className="block truncate text-xs text-gray-400">{a.role} · {a.state}{a.paused ? ' · Paused' : ''}</span></span><span className={`w-2 h-2 rounded-full ${a.paused ? 'bg-gray-500' : a.state === 'Idle' ? 'bg-amber-400' : 'bg-emerald-400'}`} title={a.paused ? `${a.state} (paused)` : a.state} /></button>)}
+              {/* The status dot is aria-hidden, like the avatar canvas:
+                  its colour repeats the state the row already prints,
+                  and its title was folded into the button's accessible
+                  name, so every row announced its state twice ("Bob
+                  Chef · Walking Walking", and "… · Paused Walking
+                  (paused)" for a paused agent, measured in a browser
+                  probe). The title stays for the hover tooltip. */}
+              {filtered.map(a => <button key={a.id} onClick={() => ui.select(a.id)} aria-current={ui.selectedId === a.id ? 'true' : undefined} className={`w-full text-left p-2 rounded flex items-center gap-2 ${ui.selectedId === a.id ? 'bg-gray-800 ring-1 ring-emerald-500' : 'hover:bg-gray-900'}`}><AgentAvatar role={a.role} index={agents.indexOf(a)} size={24} /><span className="flex-1 min-w-0"><span className="block truncate font-medium">{a.name}</span><span className="block truncate text-xs text-gray-400">{a.role} · {a.state}{a.paused ? ' · Paused' : ''}</span></span><span aria-hidden className={`w-2 h-2 rounded-full ${a.paused ? 'bg-gray-500' : a.state === 'Idle' ? 'bg-amber-400' : 'bg-emerald-400'}`} title={a.paused ? `${a.state} (paused)` : a.state} /></button>)}
               {filtered.length === 0 && <p className="text-sm text-gray-400 p-2">No agents match this search/filter.</p>}
             </div>
             <div className="p-3 border-t border-gray-800 text-sm space-y-1 shrink-0">
