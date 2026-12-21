@@ -22,6 +22,12 @@ let pendingCamera: PendingCamera | null = null
 export const focusAgent = (id: string) => { if (sceneRef) sceneRef.follow(id); else pendingCamera = { kind: 'follow', id } }
 export const focusLocation = (id: string) => { const l = LOCATIONS.find(x => x.id === id); if (!l) return; if (sceneRef) sceneRef.focusTile(l.entrance.x, l.entrance.y); else pendingCamera = { kind: 'tile', x: l.entrance.x, y: l.entrance.y } }
 export const resetCamera = () => { if (sceneRef) sceneRef.resetView(); else pendingCamera = { kind: 'reset' } }
+// Keyboard camera (see CityView): relative pan/zoom forwarded to the
+// live scene only — unlike the absolute actions above there is no
+// intent worth queueing while Phaser loads, each keypress is one
+// step from wherever the camera is when it lands.
+export const panCamera = (dx: number, dy: number) => { sceneRef?.panBy(dx, dy) }
+export const zoomCamera = (factor: number) => { sceneRef?.zoomBy(factor) }
 export const getScene = () => sceneRef
 
 const hexNum = (h: string) => parseInt(h.replace('#', ''), 16)
@@ -447,6 +453,15 @@ export class PhaserScene extends Phaser.Scene {
   follow(id: string) { this.followId = id }
   focusTile(x: number, y: number) { const { sx, sy } = iso(x, y); this.cameras.main.centerOn(sx, sy); this.followId = null }
   resetView() { this.fitView(); this.followId = null }
+  // Keyboard pan/zoom, the equivalents of the drag and the wheel:
+  // pan steps are screen pixels, so divide by zoom like the drag
+  // does, and panning takes the camera back from follow mode for
+  // the same reason grabbing the map does. Zoom is centre-anchored
+  // (setZoom zooms around the viewport centre; while following,
+  // update() re-centres on the agent, so it zooms on them) and
+  // clamps to the wheel's 0.1-2.5 range.
+  panBy(dx: number, dy: number) { const cam = this.cameras.main; this.followId = null; cam.scrollX += dx / cam.zoom; cam.scrollY += dy / cam.zoom }
+  zoomBy(factor: number) { const cam = this.cameras.main; cam.setZoom(Phaser.Math.Clamp(cam.zoom * factor, 0.1, 2.5)) }
   update(_time: number, delta: number) {
     const ui = useUI.getState()
     engine.paused = ui.paused; engine.speed = ui.speed

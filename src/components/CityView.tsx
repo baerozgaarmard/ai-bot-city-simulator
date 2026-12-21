@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { engine } from '../simulation/engine'
 import { useUI } from '../stores/store'
 
@@ -44,8 +44,27 @@ export default function CityView() {
     const id = setInterval(() => { const now = performance.now(); fallbackStep(acc, now - last); last = now }, 100)
     return () => clearInterval(id)
   }, [status])
+  // The city camera was pointer-only: pan is a drag, zoom is the
+  // wheel and sprite selection is a click, and the viewport div's
+  // aria-label sat on a generic element, so it never reached the
+  // accessibility tree at all — measured in a browser probe, the
+  // main landmark's snapshot started at the Event Console with no
+  // city in it, and Tab never landed on the city, so a keyboard
+  // user could not pan or zoom at all (Follow/Focus/Reset Camera
+  // buttons aside). The viewport is now a named, focusable region
+  // whose label carries the keys: arrows pan, +/- zoom, through the
+  // same lazy PhaserScene import App uses for its camera buttons,
+  // so Phaser stays out of the first bundle. Selection already has
+  // a keyboard path (the registry rows), so it needs no key here.
+  const onCityKey = (e: KeyboardEvent) => {
+    const step = 64
+    const pan: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
+    if (pan[e.key]) { e.preventDefault(); const [dx, dy] = pan[e.key]; import('../city/PhaserScene').then(s => s.panCamera(dx, dy)) }
+    else if (e.key === '+' || e.key === '=') { e.preventDefault(); import('../city/PhaserScene').then(s => s.zoomCamera(1.25)) }
+    else if (e.key === '-' || e.key === '_') { e.preventDefault(); import('../city/PhaserScene').then(s => s.zoomCamera(0.8)) }
+  }
   return (
-    <div ref={ref} className="w-full h-full min-h-0 bg-[#0a0a0b]" aria-label="City viewport">
+    <div ref={ref} className="w-full h-full min-h-0 bg-[#0a0a0b]" role="region" tabIndex={0} aria-label="City viewport. Use arrow keys to pan, plus and minus keys to zoom." onKeyDown={onCityKey}>
       {status === 'loading' && <p className="p-4 text-sm text-gray-300" role="status">Loading city…</p>}
       {status === 'error' && <p className="p-4 text-sm text-red-400" role="alert">City could not load. Try reloading the page — the agent list and controls above still work.</p>}
     </div>
