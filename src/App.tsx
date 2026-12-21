@@ -300,7 +300,14 @@ export default function App() {
           // Collapse reachable below); at ordinary heights the
           // list still flexes to fill (320px at 390x844) and
           // nothing scrolls.
-          <aside className="w-72 border-r border-gray-800 flex flex-col min-h-0 shrink-0 overflow-y-auto max-lg:absolute max-lg:inset-y-0 max-lg:left-14 max-lg:z-40 max-lg:max-w-[calc(100vw-3.5rem)] max-lg:bg-[#0a0a0b] max-lg:shadow-2xl">
+          // Both panels are asides, so both are complementary
+          // landmarks, and neither carried a name: the tree read
+          // two bare "complementary" entries, so landmark
+          // navigation could not tell the registry from the
+          // inspector (the nav and city region beside them are
+          // named). Each aside carries its heading as its
+          // landmark name, measured in a browser probe.
+          <aside className="w-72 border-r border-gray-800 flex flex-col min-h-0 shrink-0 overflow-y-auto max-lg:absolute max-lg:inset-y-0 max-lg:left-14 max-lg:z-40 max-lg:max-w-[calc(100vw-3.5rem)] max-lg:bg-[#0a0a0b] max-lg:shadow-2xl" aria-label="Agent Registry">
             <div className="p-3 border-b border-gray-800 shrink-0">
               <h2 className="font-semibold mb-2">Agent Registry</h2>
               <input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 text-sm" placeholder="Search agents…" value={ui.search} onChange={e => ui.set({ search: e.target.value })} aria-label="Search agents" />
@@ -491,7 +498,7 @@ export default function App() {
           {ui.consoleCollapsed && <button ref={consoleToggleRef} className="px-3 py-1 border-t border-gray-800 text-xs text-left" onClick={() => toggleFocus(consoleToggleRef, { consoleCollapsed: false })}>▶ Show Event Console</button>}
         </main>
         {!ui.rightCollapsed && sel && (
-          <aside className="w-80 border-l border-gray-800 p-3 overflow-auto shrink-0 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:max-w-[85vw] max-lg:bg-[#0a0a0b] max-lg:shadow-2xl">
+          <aside className="w-80 border-l border-gray-800 p-3 overflow-auto shrink-0 max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:max-w-[85vw] max-lg:bg-[#0a0a0b] max-lg:shadow-2xl" aria-label="Agent Inspector">
             <div className="flex justify-between"><h2 className="font-semibold">Agent Inspector</h2><button ref={rightToggleRef} className="text-xs underline" aria-label="Collapse agent inspector panel" onClick={() => toggleFocus(rightToggleRef, { rightCollapsed: true })}>Collapse</button></div>
             <div className="flex items-center gap-2 mt-2"><AgentAvatar role={sel.role} index={agents.indexOf(sel)} size={32} /><div><p className="font-bold">{sel.name}</p><p className="text-sm text-gray-400">{sel.role} · {sel.state}{sel.paused ? ' · Paused' : ''}</p></div></div>
             <p className="text-sm mt-3">Activity: {sel.activity}</p>
