@@ -7,3 +7,10 @@
    the UA outline to rgb(238, 238, 238) and matches the rest. */
 :root { color-scheme: dark; }
 body { background: #0a0a0b; color: #e5e7eb; font-family: ui-sans-system, system-ui, sans-serif; }
+/* The city viewport is a size container so the zoom stack can react
+   to the slot's own height, not the window's: the column needs
+   100px, but a short slot (84px at 320x400, 86px at 568x320) left
+   Zoom out hanging into the Event Console over its Clear button
+   and search box. Under 100px the stack is a 52px row instead. */
+.city-viewport { container-type: size; }
+@container (max-height: 99px) { .zoom-stack { flex-direction: row; } }

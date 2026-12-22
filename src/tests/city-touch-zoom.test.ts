@@ -20,13 +20,13 @@ describe('city zoom is reachable by touch', () => {
     const view = fs.readFileSync(path.join(process.cwd(), 'src', 'components', 'CityView.tsx'), 'utf8')
     // Buttons render only in the ready state, above the canvas so a
     // tap lands on the button rather than starting the pan drag.
-    expect(view).toMatch(/\{status === 'ready' && \(\s*<div className="absolute right-2 top-2 z-10 flex flex-col gap-1">/)
+    expect(view).toMatch(/\{status === 'ready' && \(\s*<div className="zoom-stack absolute right-2 top-2 z-10 flex flex-col gap-1">/)
     expect(view).toMatch(/<button className="w-11 h-11[^"]*" aria-label="Zoom in" onClick=\{\(\) => import\('\.\.\/city\/PhaserScene'\)\.then\(s => s\.zoomCamera\(1\.25\)\)\}>\+<\/button>/)
     expect(view).toMatch(/<button className="w-11 h-11[^"]*" aria-label="Zoom out" onClick=\{\(\) => import\('\.\.\/city\/PhaserScene'\)\.then\(s => s\.zoomCamera\(0\.8\)\)\}>−<\/button>/)
     // The buttons anchor to the viewport, which is their positioned
     // ancestor, and the lazy import keeps Phaser out of the first
     // bundle, as the keyboard zoom already does.
-    expect(view).toMatch(/className="relative w-full h-full min-h-0 bg-\[#0a0a0b\]" role="region"/)
+    expect(view).toMatch(/className="city-viewport relative w-full h-full min-h-0 bg-\[#0a0a0b\]" role="region"/)
     expect(view).not.toMatch(/^import .*PhaserScene/m)
     // In/out are exact inverses (1.25 * 0.8 = 1), so tapping in
     // then out returns to the fitted zoom instead of drifting.

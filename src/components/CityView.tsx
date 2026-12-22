@@ -64,7 +64,7 @@ export default function CityView() {
     else if (e.key === '-' || e.key === '_') { e.preventDefault(); import('../city/PhaserScene').then(s => s.zoomCamera(0.8)) }
   }
   return (
-    <div ref={ref} className="relative w-full h-full min-h-0 bg-[#0a0a0b]" role="region" tabIndex={0} aria-label="City viewport. Use arrow keys to pan, plus and minus keys to zoom." onKeyDown={onCityKey}>
+    <div ref={ref} className="city-viewport relative w-full h-full min-h-0 bg-[#0a0a0b]" role="region" tabIndex={0} aria-label="City viewport. Use arrow keys to pan, plus and minus keys to zoom." onKeyDown={onCityKey}>
       {status === 'loading' && <p className="p-4 text-sm text-gray-300" role="status">Loading city…</p>}
       {status === 'error' && <p className="p-4 text-sm text-red-400" role="alert">City could not load. Try reloading the page — the agent list and controls above still work.</p>}
       {/* On-screen zoom for touch: zoom was the wheel and the +/-
@@ -77,9 +77,19 @@ export default function CityView() {
           the keys do, centre-anchored within the wheel's clamp;
           they sit above the canvas (z-10) so a tap lands on the
           button, not the pan drag, and only once the city is
-          ready, so they never offer a zoom that cannot happen. */}
+          ready, so they never offer a zoom that cannot happen. The
+          column needs 100px (8 offset + 44 + 4 gap + 44), but a
+          short slot can be 84-86px tall (320x400, 568x320, where the
+          console caps at half the pane), so Zoom out hung below the
+          city into the Event Console and covered the top strip of
+          its Clear button and the corner of its search box — taps
+          there zoomed instead of clearing/searching, measured in a
+          browser probe. The viewport is a size container (see
+          index.css) and the stack turns into a 52px row exactly
+          when the slot is under 100px; ordinary heights keep the
+          column. */}
       {status === 'ready' && (
-        <div className="absolute right-2 top-2 z-10 flex flex-col gap-1">
+        <div className="zoom-stack absolute right-2 top-2 z-10 flex flex-col gap-1">
           <button className="w-11 h-11 rounded bg-gray-800/90 text-lg leading-none hover:bg-gray-700" aria-label="Zoom in" onClick={() => import('../city/PhaserScene').then(s => s.zoomCamera(1.25))}>+</button>
           <button className="w-11 h-11 rounded bg-gray-800/90 text-lg leading-none hover:bg-gray-700" aria-label="Zoom out" onClick={() => import('../city/PhaserScene').then(s => s.zoomCamera(0.8))}>−</button>
         </div>
