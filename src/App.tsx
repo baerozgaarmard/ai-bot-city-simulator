@@ -465,7 +465,15 @@ export default function App() {
             // hit-tests to itself after scrolling, the list shows
             // 64px — while at ordinary heights nothing overflows
             // (390x844: console 176px, list 108px, no scroll).
-            <div className="h-44 max-h-[50%] border-t border-gray-800 flex flex-col shrink-0 overflow-y-auto">
+            // The console is a named section with an <h2> title, like
+            // the panels beside it: as a plain div with a span title
+            // it had no heading and no landmark, so in the
+            // accessibility tree main read as the named city region
+            // followed by bare text "Event Console" and its
+            // search/filter/Clear/Collapse controls, and heading or
+            // landmark navigation skipped the console entirely,
+            // measured in a browser probe.
+            <section className="h-44 max-h-[50%] border-t border-gray-800 flex flex-col shrink-0 overflow-y-auto" aria-label="Event Console">
               {/* The toolbar wraps: as one non-wrapping row its items
                   could not shrink below their content (label squeezed
                   to 54px over two lines, search holding its 220px
@@ -483,7 +491,7 @@ export default function App() {
                   phones. Wide panes still fit one row, search growing
                   into the free space as before. */}
               <div className="flex flex-wrap gap-2 px-3 py-1 items-center border-b border-gray-800">
-                <span className="font-semibold text-sm shrink-0">Event Console</span>
+                <h2 className="font-semibold text-sm shrink-0">Event Console</h2>
                 <input className="bg-gray-900 border border-gray-700 rounded px-2 py-0.5 text-sm flex-1 basis-32 min-w-0" placeholder="Search events…" value={ui.consoleSearch} onChange={e => ui.set({ consoleSearch: e.target.value })} aria-label="Search events" />
                 {/* Category options are the engine's emitted categories (EVENT_CATEGORIES), not a hardcoded list: the old list offered MEMORY and STATE, which no log() call ever produces, so either pick emptied the console permanently. */}
                 <select className="bg-gray-900 border border-gray-700 rounded text-sm min-w-0" value={ui.consoleCategory} aria-label="Filter events by category" onChange={e => ui.set({ consoleCategory: e.target.value })}><option>All</option>{EVENT_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
@@ -493,7 +501,7 @@ export default function App() {
               <div className="flex-1 min-h-16 overflow-auto px-3 py-1 font-mono text-xs">
                 {consoleEvents.map(e => <p key={e.id}>[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}
               </div>
-            </div>
+            </section>
           )}
           {ui.consoleCollapsed && <button ref={consoleToggleRef} className="px-3 py-1 border-t border-gray-800 text-xs text-left" onClick={() => toggleFocus(consoleToggleRef, { consoleCollapsed: false })}>▶ Show Event Console</button>}
         </main>

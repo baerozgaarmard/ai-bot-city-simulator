@@ -29,7 +29,7 @@ describe('event console toolbar wraps instead of overflowing the pane', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const app = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
     expect(app).toMatch(/className="flex flex-wrap gap-2 px-3 py-1 items-center border-b border-gray-800"/)
-    expect(app).toMatch(/<span className="font-semibold text-sm shrink-0">Event Console<\/span>/)
+    expect(app).toMatch(/<h2 className="font-semibold text-sm shrink-0">Event Console<\/h2>/)
     expect(app).toMatch(/className="[^"]*flex-1 basis-32 min-w-0" placeholder="Search events…"/)
     expect(app).toMatch(/className="[^"]*min-w-0" value=\{ui\.consoleCategory\}/)
     // Overflow arithmetic for the probed phone: the old row's
