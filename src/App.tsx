@@ -164,6 +164,27 @@ export default function App() {
   // both log displays filter them out, and events logged after the
   // clear show normally.
   const consoleEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id) && (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && (!ui.consoleSearch || e.message.toLowerCase().includes(ui.consoleSearch.toLowerCase()))).slice(0, ui.logDensity === 'low' ? 50 : ui.logDensity === 'high' ? 300 : 150), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.logDensity, ui.clearedEvents])
+  // The Memories and Event Log rows are computed here, not inline in
+  // the JSX, so their length is known: both views rendered a bare
+  // heading over empty space when they had nothing to show — a fresh
+  // world has 0 memories, a no-match memory search and the Event Log
+  // after Clear looked exactly the same, and the console list was
+  // blank after Clear or a no-match search — measured in a browser
+  // probe, while the registry and Relationships already say when
+  // they are empty. Each list now renders that message too.
+  // A memory row must name its owner, and search must match the
+  // owner and participants, not just the summary: tryPair's
+  // relationship summary names only the other party ("Relationship
+  // with Bob improved…"), so the summary-only search missed exactly
+  // half of every agent's own memories — all of their relationship
+  // rows — while returning the partner's mirror rows, and the row
+  // itself never said whose memory it was, so a hit for "Alice"
+  // read "Relationship with Alice improved…" with no way to tell it
+  // was Bob's. The episodic summary names both parties, which is
+  // why only the relationship half went missing.
+  const memoryRows = useMemo(() => engine.memories.filter(m => { const q = ui.memorySearch.toLowerCase(); return (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && (!q || m.summary.toLowerCase().includes(q) || agentName(m.ownerId).toLowerCase().includes(q) || m.agentIds.some(id => agentName(id).toLowerCase().includes(q))) }).slice(0, 200), [ui.tick, ui.rev, ui.memorySearch, ui.memoryOwnerId])
+  const logEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id)), [ui.tick, ui.rev, ui.clearedEvents])
+  const recentMemories = sel ? engine.memories.filter(m => m.ownerId === sel.id).slice(0, 5) : []
   const submitAdd = () => {
     // A failed submit names its field and focuses it: the alert alone
     // left both inputs with no required/invalid marker and no link to
@@ -428,20 +449,8 @@ export default function App() {
                   a screen-reader user tabbing the list could not tell
                   which location each one would centre. */}
               {ui.view === 'Locations' && <div><h2 className="text-xl font-bold mb-3">Locations</h2>{LOCATIONS.map(l => <div key={l.id} className="py-2 border-b border-gray-800 flex max-sm:flex-col sm:justify-between gap-2"><span className="min-w-0">{l.name} ({l.type}) — entrance ({l.entrance.x}, {l.entrance.y}) — actions: {l.actions.join(', ')}</span><button className="px-2 py-1 bg-gray-800 rounded shrink-0 self-start whitespace-nowrap" aria-label={`Focus ${l.name} in City`} onClick={() => { ui.set({ view: 'City', ...closeDrawers() }); focusLocation(l.id); focusView('City') }}>Focus in City</button></div>)}</div>}
-              {/* A memory row must name its owner, and search must match
-                  the owner and participants, not just the summary:
-                  tryPair's relationship summary names only the other
-                  party ("Relationship with Bob improved…"), so the
-                  summary-only search missed exactly half of every
-                  agent's own memories — all of their relationship
-                  rows — while returning the partner's mirror rows,
-                  and the row itself never said whose memory it was,
-                  so a hit for "Alice" read "Relationship with Alice
-                  improved…" with no way to tell it was Bob's. The
-                  episodic summary names both parties, which is why
-                  only the relationship half went missing. */}
-              {ui.view === 'Memories' && <div><h2 className="text-xl font-bold mb-3">Memories</h2><input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 mb-3" placeholder="Search memories…" value={ui.memorySearch} onChange={e => ui.set({ memorySearch: e.target.value, memoryOwnerId: null })} aria-label="Search memories" />{engine.memories.filter(m => { const q = ui.memorySearch.toLowerCase(); return (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && (!q || m.summary.toLowerCase().includes(q) || agentName(m.ownerId).toLowerCase().includes(q) || m.agentIds.some(id => agentName(id).toLowerCase().includes(q))) }).slice(0, 200).map(m => <p key={m.id} className="py-1 border-b border-gray-800 text-sm">[{m.type}] tick {m.tick}: {agentName(m.ownerId)} — {m.summary} — importance {m.importance}. Relevance: {engine.relevanceWhy(m)}</p>)}</div>}
-              {ui.view === 'Event Log' && <div><h2 className="text-xl font-bold mb-3">Event Log</h2>{engine.events.filter(e => !ui.clearedEvents.has(e.id)).map(e => <p key={e.id} className="py-1 border-b border-gray-800 text-sm font-mono">[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}</div>}
+              {ui.view === 'Memories' && <div><h2 className="text-xl font-bold mb-3">Memories</h2><input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 mb-3" placeholder="Search memories…" value={ui.memorySearch} onChange={e => ui.set({ memorySearch: e.target.value, memoryOwnerId: null })} aria-label="Search memories" />{memoryRows.length === 0 && <p className="text-sm text-gray-400 py-1">{ui.memorySearch || ui.memoryOwnerId ? 'No memories match this search.' : 'No memories yet — agents form memories by talking in the park or cafe.'}</p>}{memoryRows.map(m => <p key={m.id} className="py-1 border-b border-gray-800 text-sm">[{m.type}] tick {m.tick}: {agentName(m.ownerId)} — {m.summary} — importance {m.importance}. Relevance: {engine.relevanceWhy(m)}</p>)}</div>}
+              {ui.view === 'Event Log' && <div><h2 className="text-xl font-bold mb-3">Event Log</h2>{logEvents.length === 0 && <p className="text-sm text-gray-400 py-1">No events to show.</p>}{logEvents.map(e => <p key={e.id} className="py-1 border-b border-gray-800 text-sm font-mono">[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}</div>}
               {ui.view === 'Settings' && <div className="space-y-3"><h2 className="text-xl font-bold">Settings</h2>
                 <label className="flex gap-2"><input type="checkbox" checked={ui.showThoughts} onChange={e => ui.set({ showThoughts: e.target.checked })} /> Thought labels</label>
                 <label className="flex gap-2"><input type="checkbox" checked={ui.showPaths} onChange={e => ui.set({ showPaths: e.target.checked })} /> Path visualization</label>
@@ -519,6 +528,7 @@ export default function App() {
                 <button ref={consoleToggleRef} className="text-xs px-2 py-1 bg-gray-800 rounded" aria-label="Collapse event console" onClick={() => toggleFocus(consoleToggleRef, { consoleCollapsed: true })}>Collapse</button>
               </div>
               <div className="flex-1 min-h-16 overflow-auto px-3 py-1 font-mono text-xs">
+                {consoleEvents.length === 0 && <p className="text-gray-400">{ui.consoleSearch || ui.consoleCategory !== 'All' ? 'No events match this search/filter.' : 'No events to show.'}</p>}
                 {consoleEvents.map(e => <p key={e.id}>[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}
               </div>
             </section>
@@ -556,8 +566,10 @@ export default function App() {
             <h3 className="font-semibold mt-4">Relationships</h3>
             {Object.entries(sel.relationships).length === 0 ? <p className="text-sm text-gray-400">No relationships yet — talk to someone in the park or cafe.</p> : Object.entries(sel.relationships).map(([id, v]) => <p key={id} className="text-sm">{agentName(id)}: {v}/100</p>)}
             <h3 className="font-semibold mt-4">Recent Memories</h3>
-            {engine.memories.filter(m => m.ownerId === sel.id).slice(0, 5).map(m => <p key={m.id} className="text-sm py-1 border-b border-gray-800">{m.summary}</p>)}
+            {recentMemories.length === 0 && <p className="text-sm text-gray-400">No memories yet.</p>}
+            {recentMemories.map(m => <p key={m.id} className="text-sm py-1 border-b border-gray-800">{m.summary}</p>)}
             <h3 className="font-semibold mt-4">Recent Actions</h3>
+            {sel.recentActions.length === 0 && <p className="text-sm text-gray-400">No actions yet.</p>}
             {sel.recentActions.map((a, i) => <p key={i} className="text-sm">{a}</p>)}
             <label className="block mt-4 text-sm">Sociability: {sel.personality.sociability}<input type="range" min={0} max={100} value={sel.personality.sociability} onChange={e => { engine.setSociability(sel.id, Number(e.target.value)); ui.sync() }} className="w-full" /></label>
           </aside>
