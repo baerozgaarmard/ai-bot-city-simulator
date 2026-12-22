@@ -244,8 +244,15 @@ export default function App() {
             aria-pressed, and the open view's nav button carries
             aria-current. */}
         <button className="px-3 py-1 rounded bg-gray-800 hover:bg-gray-700" onClick={() => ui.set({ paused: !ui.paused })} aria-label={ui.paused ? 'Resume simulation' : 'Pause simulation'}>{ui.paused ? <Play size={16} /> : <Pause size={16} />}</button>
-        {[1, 2, 4, 8].map(s => <button key={s} aria-pressed={ui.speed === s} className={`px-2 py-1 rounded ${ui.speed === s ? 'bg-emerald-600' : 'bg-gray-800'}`} onClick={() => ui.set({ speed: s })}>{s}x</button>)}
-        <button ref={addBtnRef} className="px-3 py-1 rounded bg-emerald-700 hover:bg-emerald-600 flex items-center gap-1" onClick={() => { setFormError(''); setShowAdd(true) }}><Plus size={16} /> Add Agent</button>
+        {/* Emerald-700, not 600, under the gray-100 text: emerald-600
+            (rgb(0, 153, 102)) gives 3.32:1 against it, below the
+            4.5:1 AA minimum for this 16px text, so the always-active
+            speed button was always the hardest header button to read
+            and Add Agent lightening to 600 on hover got harder to
+            read under the pointer, measured in a browser probe.
+            Emerald-700 measures 4.87:1; the hover darkens to 800. */}
+        {[1, 2, 4, 8].map(s => <button key={s} aria-pressed={ui.speed === s} className={`px-2 py-1 rounded ${ui.speed === s ? 'bg-emerald-700' : 'bg-gray-800'}`} onClick={() => ui.set({ speed: s })}>{s}x</button>)}
+        <button ref={addBtnRef} className="px-3 py-1 rounded bg-emerald-700 hover:bg-emerald-800 flex items-center gap-1" onClick={() => { setFormError(''); setShowAdd(true) }}><Plus size={16} /> Add Agent</button>
         <button className="px-2 py-1 rounded bg-gray-800 flex items-center gap-1" onClick={doSave}><Save size={14} /> Save</button>
         <button className="px-2 py-1 rounded bg-gray-800 flex items-center gap-1" onClick={doLoad}><FolderOpen size={14} /> Load</button>
         <button className="px-2 py-1 rounded bg-gray-800 flex items-center gap-1" onClick={doReset}><RotateCcw size={14} /> Reset</button>
