@@ -77,6 +77,9 @@ export default function App() {
   }, [showAdd])
   const [form, setForm] = useState({ name: '', role: 'Software Developer', locationId: 'cafe', energy: 80, mood: 70, sociability: 60 })
   const [formError, setFormError] = useState('')
+  // Which field a validation error belongs to, so that field can
+  // carry aria-invalid and point at the alert (see submitAdd).
+  const [errorField, setErrorField] = useState<'name' | 'role' | null>(null)
   // A validation error belongs to the submit attempt that produced
   // it, so any edit to the form clears it: it used to survive until
   // the next submit, so pressing Enter with an empty name and then
@@ -162,14 +165,24 @@ export default function App() {
   // clear show normally.
   const consoleEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id) && (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && (!ui.consoleSearch || e.message.toLowerCase().includes(ui.consoleSearch.toLowerCase()))).slice(0, ui.logDensity === 'low' ? 50 : ui.logDensity === 'high' ? 300 : 150), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.logDensity, ui.clearedEvents])
   const submitAdd = () => {
-    if (!form.name.trim()) { setFormError('Name is required.'); return }
-    if (agents.some(a => a.name.toLowerCase() === form.name.trim().toLowerCase())) { setFormError('An agent with that name already exists.'); return }
+    // A failed submit names its field and focuses it: the alert alone
+    // left both inputs with no required/invalid marker and no link to
+    // the error, and focus stayed on Create Agent, so a screen-reader
+    // user heard "Name is required." with nothing tying it to the
+    // name field and a keyboard user tabbed back through the sliders
+    // to fix it, measured in a browser probe. The field carries
+    // aria-invalid + aria-describedby to the alert below; both fields
+    // carry aria-required (not native required, which would pre-empt
+    // this custom alert with a browser bubble).
+    const fail = (field: 'name' | 'role', message: string) => { setErrorField(field); setFormError(message); document.getElementById(`add-agent-${field}`)?.focus() }
+    if (!form.name.trim()) { fail('name', 'Name is required.'); return }
+    if (agents.some(a => a.name.toLowerCase() === form.name.trim().toLowerCase())) { fail('name', 'An agent with that name already exists.'); return }
     // Role is required and trimmed, like the name: addAgent looks the
     // role up verbatim in WORKPLACE_BY_ROLE and the sprite palette, so
     // a blank role created an agent with no occupation that silently
     // worked at the office, and a padded 'Chef ' did the same instead
     // of working at the restaurant.
-    if (!form.role.trim()) { setFormError('Role is required.'); return }
+    if (!form.role.trim()) { fail('role', 'Role is required.'); return }
     const created = engine.addAgent({ name: form.name.trim(), role: form.role.trim(), personality: { sociability: form.sociability, energyNeed: 60, curiosity: 60, routine: 50 }, locationId: form.locationId, energy: form.energy, mood: form.mood })
     // The new agent must be visible: submitAdd used to close the dialog
     // and leave the registry search/role/state filters and the selection
@@ -572,13 +585,13 @@ export default function App() {
               Cancel is type="button" so it can never submit. */}
           <form className="bg-gray-900 border border-gray-700 rounded p-4 w-96 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto space-y-3" onSubmit={e => { e.preventDefault(); submitAdd() }}>
             <h2 className="font-bold text-lg">Add Agent</h2>
-            <label className="block text-sm">Name<input className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 mt-1" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} autoFocus /></label>
-            <label className="block text-sm">Occupation<input className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 mt-1" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} /></label>
+            <label className="block text-sm">Name<input id="add-agent-name" aria-required="true" aria-invalid={formError && errorField === 'name' ? true : undefined} aria-describedby={formError && errorField === 'name' ? 'add-agent-error' : undefined} className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 mt-1" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} autoFocus /></label>
+            <label className="block text-sm">Occupation<input id="add-agent-role" aria-required="true" aria-invalid={formError && errorField === 'role' ? true : undefined} aria-describedby={formError && errorField === 'role' ? 'add-agent-error' : undefined} className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 mt-1" value={form.role} onChange={e => setForm({ ...form, role: e.target.value })} /></label>
             <label className="block text-sm">Starting location<select className="w-full bg-gray-800 border border-gray-700 rounded px-2 py-1 mt-1" value={form.locationId} onChange={e => setForm({ ...form, locationId: e.target.value })}>{LOCATIONS.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
             <label className="block text-sm">Energy: {form.energy}<input type="range" min={0} max={100} value={form.energy} onChange={e => setForm({ ...form, energy: Number(e.target.value) })} className="w-full" /></label>
             <label className="block text-sm">Mood: {form.mood}<input type="range" min={0} max={100} value={form.mood} onChange={e => setForm({ ...form, mood: Number(e.target.value) })} className="w-full" /></label>
             <label className="block text-sm">Sociability: {form.sociability}<input type="range" min={0} max={100} value={form.sociability} onChange={e => setForm({ ...form, sociability: Number(e.target.value) })} className="w-full" /></label>
-            {formError && <p className="text-red-400 text-sm" role="alert">{formError}</p>}
+            {formError && <p id="add-agent-error" className="text-red-400 text-sm" role="alert">{formError}</p>}
             <div className="flex gap-2 justify-end"><button type="button" className="px-3 py-1 bg-gray-800 rounded" onClick={closeAdd}>Cancel</button><button type="submit" className="px-3 py-1 bg-emerald-700 rounded">Create Agent</button></div>
           </form>
         </div>

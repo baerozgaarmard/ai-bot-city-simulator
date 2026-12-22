@@ -16,7 +16,7 @@ describe('add agent form validation', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
     const submit = src.slice(src.indexOf('const submitAdd'), src.indexOf('const doSave'))
-    expect(submit).toMatch(/if \(!form\.role\.trim\(\)\) \{ setFormError\('Role is required\.'\); return \}/)
+    expect(submit).toMatch(/if \(!form\.role\.trim\(\)\) \{ fail\('role', 'Role is required\.'\); return \}/)
     expect(submit).toMatch(/role: form\.role\.trim\(\)/)
     // The role check runs before addAgent is called, like the name checks.
     expect(submit.indexOf("Role is required")).toBeLessThan(submit.indexOf('engine.addAgent'))
