@@ -14,3 +14,12 @@ body { background: #0a0a0b; color: #e5e7eb; font-family: ui-sans-system, system-
    and search box. Under 100px the stack is a 52px row instead. */
 .city-viewport { container-type: size; }
 @container (max-height: 99px) { .zoom-stack { flex-direction: row; } }
+/* Form fields are 14px (text-sm on the searches/selects, inherited
+   from text-sm labels in the Add Agent dialog), and iOS Safari
+   auto-zooms the page when a focused field is under 16px — tapping
+   any search, filter or dialog field on a phone zoomed the whole
+   simulator in, measured 14px across all of them in a 390x844
+   touch probe. On coarse pointers fields are 16px, which stops the
+   zoom; mouse layouts keep 14px. The #root prefix outranks the
+   .text-sm class, which a bare input selector would lose to. */
+@media (pointer: coarse) { #root input, #root select { font-size: 16px; } }
