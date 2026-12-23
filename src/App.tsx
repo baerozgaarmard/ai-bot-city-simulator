@@ -143,7 +143,15 @@ export default function App() {
   }, [])
   const agents = engine.agents
   const agentName = (id: string) => agents.find(a => a.id === id)?.name ?? id
-  const filtered = useMemo(() => agents.filter(a => (!ui.search || a.name.toLowerCase().includes(ui.search.toLowerCase())) && (ui.roleFilter === 'All' || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
+  // Each search box matches the text its rows display, not one field
+  // of it: the registry row prints name, role and state, the console
+  // row "[time] [category] name: message" and the Memories row
+  // "[type] tick N: owner — summary", but the searches matched the
+  // name / message / summary alone — searching Chef over Bob's
+  // "Chef · Walking" row, MOVEMENT over 24 [MOVEMENT] console rows,
+  // or episodic over [episodic] memory rows all returned the
+  // no-match message, measured in a browser probe at 1400x900.
+  const filtered = useMemo(() => agents.filter(a => (!ui.search || `${a.name} ${a.role} ${a.state}${a.paused ? ' Paused' : ''}`.toLowerCase().includes(ui.search.toLowerCase())) && (ui.roleFilter === 'All' || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
   // Paused agents partition first: a paused Working agent is frozen,
   // not active, and counting it as Active (or Idle) hid the pause in
   // the one summary that should show it.
@@ -163,7 +171,7 @@ export default function App() {
   // The Clear button records the retained ids in ui.clearedEvents;
   // both log displays filter them out, and events logged after the
   // clear show normally.
-  const consoleEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id) && (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && (!ui.consoleSearch || e.message.toLowerCase().includes(ui.consoleSearch.toLowerCase()))).slice(0, ui.logDensity === 'low' ? 50 : ui.logDensity === 'high' ? 300 : 150), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.logDensity, ui.clearedEvents])
+  const consoleEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id) && (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && (!ui.consoleSearch || `${e.time} ${e.category} ${e.agentName} ${e.message}`.toLowerCase().includes(ui.consoleSearch.toLowerCase()))).slice(0, ui.logDensity === 'low' ? 50 : ui.logDensity === 'high' ? 300 : 150), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.logDensity, ui.clearedEvents])
   // The Memories and Event Log rows are computed here, not inline in
   // the JSX, so their length is known: both views rendered a bare
   // heading over empty space when they had nothing to show — a fresh
@@ -182,7 +190,7 @@ export default function App() {
   // read "Relationship with Alice improved…" with no way to tell it
   // was Bob's. The episodic summary names both parties, which is
   // why only the relationship half went missing.
-  const memoryRows = useMemo(() => engine.memories.filter(m => { const q = ui.memorySearch.toLowerCase(); return (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && (!q || m.summary.toLowerCase().includes(q) || agentName(m.ownerId).toLowerCase().includes(q) || m.agentIds.some(id => agentName(id).toLowerCase().includes(q))) }).slice(0, 200), [ui.tick, ui.rev, ui.memorySearch, ui.memoryOwnerId])
+  const memoryRows = useMemo(() => engine.memories.filter(m => { const q = ui.memorySearch.toLowerCase(); return (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && (!q || m.type.includes(q) || `tick ${m.tick}`.includes(q) || m.summary.toLowerCase().includes(q) || agentName(m.ownerId).toLowerCase().includes(q) || m.agentIds.some(id => agentName(id).toLowerCase().includes(q))) }).slice(0, 200), [ui.tick, ui.rev, ui.memorySearch, ui.memoryOwnerId])
   const logEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id)), [ui.tick, ui.rev, ui.clearedEvents])
   const recentMemories = sel ? engine.memories.filter(m => m.ownerId === sel.id).slice(0, 5) : []
   // Agents and Event Log are plain-row lists with no focusable
