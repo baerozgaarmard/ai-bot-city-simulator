@@ -26,7 +26,7 @@ describe('event console stays reachable when its cap is shorter than the toolbar
     const fs = await import('node:fs'); const path = await import('node:path')
     const app = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
     expect(app).toMatch(/<section className="h-44 max-h-\[50%\] border-t border-gray-800 flex flex-col shrink-0 overflow-y-auto" aria-label="Event Console">/)
-    expect(app).toMatch(/<div className="flex-1 min-h-16 overflow-auto px-3 py-1 font-mono text-xs">/)
+    expect(app).toMatch(/<div className="flex-1 min-h-16 overflow-auto px-3 py-1 font-mono text-xs" tabIndex=\{0\} role="region" aria-label="Event list">/)
     // Overflow arithmetic from the probe.
     const toolbar320 = 127, listFloor = 64
     expect(toolbar320).toBeGreaterThan(84) // 320x400 console cap (main 167px)

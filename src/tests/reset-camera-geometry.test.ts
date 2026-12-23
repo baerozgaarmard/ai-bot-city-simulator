@@ -33,7 +33,7 @@ describe('Reset Camera fits the city pane, not the hidden overlay', () => {
     expect(city![2]).toContain('invisible')
     // The alternate views fill the same slot instead of taking the
     // flex-1 space and pushing the city into an overlay.
-    expect(src).toMatch(/ui\.view !== 'City' && \(\s*<div className="absolute inset-0 overflow-auto p-4">/)
+    expect(src).toMatch(/ui\.view !== 'City' && \(\s*<div className="absolute inset-0 overflow-auto p-4" tabIndex=\{listView \? 0 : undefined\} role=\{listView \? 'region' : undefined\} aria-label=\{listView \? ui\.view : undefined\}>/)
     // Fit arithmetic for the probed window: the zoom Reset Camera
     // picks in Settings must show the whole 700px district height
     // in the 563px city pane it returns to.

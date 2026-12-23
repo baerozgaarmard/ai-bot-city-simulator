@@ -185,6 +185,17 @@ export default function App() {
   const memoryRows = useMemo(() => engine.memories.filter(m => { const q = ui.memorySearch.toLowerCase(); return (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && (!q || m.summary.toLowerCase().includes(q) || agentName(m.ownerId).toLowerCase().includes(q) || m.agentIds.some(id => agentName(id).toLowerCase().includes(q))) }).slice(0, 200), [ui.tick, ui.rev, ui.memorySearch, ui.memoryOwnerId])
   const logEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id)), [ui.tick, ui.rev, ui.clearedEvents])
   const recentMemories = sel ? engine.memories.filter(m => m.ownerId === sel.id).slice(0, 5) : []
+  // Agents and Event Log are plain-row lists with no focusable
+  // descendant (Locations has Focus buttons, Memories a search box,
+  // Settings its controls), so Chrome makes their overflowing pane a
+  // Tab stop for keyboard scrolling — but as a generic div it had no
+  // role or name and never reached the accessibility tree, so Tab
+  // landed on an unnamed box around the whole pane (measured in a
+  // browser probe at 1400x900; the Event Log pane scrolls 2972px
+  // against 663 visible with a full log). In those two views the pane
+  // is a named, focusable region mirroring its heading, like the
+  // panels' landmark names; the other views gain no extra Tab stop.
+  const listView = ['Agents', 'Event Log'].includes(ui.view)
   const submitAdd = () => {
     // A failed submit names its field and focuses it: the alert alone
     // left both inputs with no required/invalid marker and no link to
@@ -429,7 +440,7 @@ export default function App() {
           <div className="relative flex-1 min-h-0">
           <div className={ui.view === 'City' ? 'absolute inset-0' : 'invisible absolute inset-0 overflow-hidden'}><CityView /></div>
           {ui.view !== 'City' && (
-            <div className="absolute inset-0 overflow-auto p-4">
+            <div className="absolute inset-0 overflow-auto p-4" tabIndex={listView ? 0 : undefined} role={listView ? 'region' : undefined} aria-label={listView ? ui.view : undefined}>
               {ui.view === 'Agents' && <div><h2 className="text-xl font-bold mb-3">Agents</h2>{agents.map(a => <p key={a.id} className="py-1 border-b border-gray-800">{a.name} — {a.role} — {a.state} at ({Math.round(a.pos.x)}, {Math.round(a.pos.y)}) — {a.goal}{a.paused ? ' · Paused' : ''}</p>)}</div>}
               {/* The Focus button keeps its natural size: as a plain
                   flex row the long description squeezed it below its
@@ -527,7 +538,15 @@ export default function App() {
                 <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => { engine.clearEvents(); ui.set({ clearedEvents: new Set(engine.events.map(e => e.id)) }); ui.sync() }}>Clear</button>
                 <button ref={consoleToggleRef} className="text-xs px-2 py-1 bg-gray-800 rounded" aria-label="Collapse event console" onClick={() => toggleFocus(consoleToggleRef, { consoleCollapsed: true })}>Collapse</button>
               </div>
-              <div className="flex-1 min-h-16 overflow-auto px-3 py-1 font-mono text-xs">
+              {/* The event list is a named, focusable region, like the
+                  Agents/Event Log pane (see listView): its rows are
+                  plain text with no focusable descendant, so Chrome
+                  made the overflowing list a Tab stop, but as a
+                  generic div it had no role or name and was absent
+                  from the accessibility tree — Tab landed on an
+                  unnamed box around the list, measured in a browser
+                  probe at 1400x900. */}
+              <div className="flex-1 min-h-16 overflow-auto px-3 py-1 font-mono text-xs" tabIndex={0} role="region" aria-label="Event list">
                 {consoleEvents.length === 0 && <p className="text-gray-400">{ui.consoleSearch || ui.consoleCategory !== 'All' ? 'No events match this search/filter.' : 'No events to show.'}</p>}
                 {consoleEvents.map(e => <p key={e.id}>[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}
               </div>
