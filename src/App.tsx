@@ -275,7 +275,22 @@ export default function App() {
   const doReset = () => { if (window.confirm('Reset the simulation? Unsaved progress will be discarded.')) { window.location.reload() } }
   return (
     <div className="h-dvh w-screen flex flex-col bg-[#0a0a0b] text-gray-100 overflow-hidden">
-      <header className="flex flex-wrap items-center gap-3 px-4 py-2 border-b border-gray-800 shrink-0">
+      {/* The header caps at half the viewport height and scrolls
+          itself, like every pane below it: it wraps as the window
+          narrows (233px tall at 320px wide), and uncapped with
+          shrink-0 it took 233 of the 256px height at 320x256,
+          leaving the row below it 23px — the city slot 200x12 with
+          an 11px canvas, the console 12px (its 50% cap is half of a
+          main pane the header had already crushed), the nav a 23px
+          window on 252px of buttons, and the zoom buttons spanning
+          y 241..285 with only a 15px strip of Zoom in on screen,
+          measured in a browser probe. Capped, the header takes
+          128px there and the row keeps 128px (city slot and console
+          64px each, the 52px zoom row inside the slot); at ordinary
+          heights it is far under half the viewport (61px at
+          1400x900, 149px at 568x320 against a 160px cap) and
+          nothing scrolls. */}
+      <header className="flex flex-wrap items-center gap-3 px-4 py-2 border-b border-gray-800 shrink-0 max-h-[50%] overflow-y-auto">
         <h1 className="font-bold text-lg">AI Bot City Simulator <span className="text-xs text-gray-400">v0.1 · Smallville</span></h1>
         {/* Pause, speed and the current view (nav below) showed their
             state only visually — the pause icon swapped under a static
