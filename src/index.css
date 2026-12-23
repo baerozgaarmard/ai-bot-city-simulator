@@ -7,6 +7,18 @@
    the UA outline to rgb(238, 238, 238) and matches the rest. */
 :root { color-scheme: dark; }
 body { background: #0a0a0b; color: #e5e7eb; font-family: ui-sans-system, system-ui, sans-serif; }
+/* Long unbroken tokens wrap inside their pane: Add Agent takes
+   free-text name/occupation with no length cap, and an 80-character
+   name measured 883px wide in a browser probe, making the inspector
+   aside scrollWidth 935px against its 319px width (name ending at
+   x 1006 on a 390px phone) and overflowing the Agents pane
+   (848px in 736px) — every pane printing the name in full gained a
+   horizontal scrollbar, while the registry rows, which truncate,
+   coped. overflow-wrap is inherited, so one rule on #root covers
+   every pane; anywhere (unlike break-word) also shrinks the flex
+   min-content size that held the inspector's name row open.
+   Ordinary spaced text wraps exactly as before. */
+#root { overflow-wrap: anywhere; }
 /* The city viewport is a size container so the zoom stack can react
    to the slot's own height, not the window's: the column needs
    100px, but a short slot (84px at 320x400, 86px at 568x320) left
