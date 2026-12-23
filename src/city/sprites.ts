@@ -265,6 +265,22 @@ export function labelSlotOffset(slot: number, count: number, maxLabelWidth: numb
   const stepX = maxLabelWidth + 6, stepY = maxLabelHeight + 4
   return { dx: (slot % cols - (cols - 1) / 2) * stepX, dy: (Math.floor(slot / cols) - (rows - 1)) * stepY }
 }
+// Name as printed on the city canvas label, capped at 18
+// characters. Add Agent takes free-text names with no length cap,
+// and the label printed the name in full: an 80-character name
+// measured 481px wide in a browser probe — 41% of the 1180px
+// district — and since co-located labels spread on a grid spaced
+// by the widest label in the group (labelSlotOffset), one long
+// name blew the whole group's labels apart (four agents standing
+// on the cafe entrance, sprites at x ~565-587, labels at x 322
+// and 831). The registry row already truncates the name; the
+// canvas label does the same, while the inspector and Agents view
+// keep printing it in full, wrapped. Sliced by code point so an
+// emoji at the cap is not split into a lone surrogate.
+export function labelName(name: string): string {
+  const chars = [...name]
+  return chars.length <= 18 ? name : chars.slice(0, 17).join('') + '…'
+}
 // Depth for the selected agent's path line, from the iso sy of the
 // agent and every waypoint it crosses. Ground tiles carry depth =
 // their own sy, so the line's old depth (agent sy + 0.4, the "just

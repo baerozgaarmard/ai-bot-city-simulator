@@ -2,7 +2,7 @@ import Phaser from 'phaser'
 import { engine } from '../simulation/engine'
 import { GRID_W, GRID_H, LOCATIONS, CROSSWALKS, roadAt, roadKind, sidewalkAt } from '../simulation/map'
 import { useUI } from '../stores/store'
-import { spritePixels, spritePixelOpaque, tileSlotOffset, labelSlotOffset, pathLineDepth, conversingFacing, type Dir, type Frame } from './sprites'
+import { spritePixels, spritePixelOpaque, tileSlotOffset, labelSlotOffset, labelName, pathLineDepth, conversingFacing, type Dir, type Frame } from './sprites'
 import { buildAllTextures } from './textures'
 
 export const iso = (x: number, y: number) => ({ sx: 480 + (x - y) * 32, sy: 80 + (x + y) * 16 })
@@ -447,7 +447,7 @@ export class PhaserScene extends Phaser.Scene {
     // selects it if the press turns out to be a click, not the
     // start of a pan drag.
     sprite.on('pointerdown', () => { this.pendingSelect = a.id })
-    const label = this.add.text(0, -28, a.name, { fontSize: '10px', color: '#fff', backgroundColor: '#111827' }).setOrigin(0.5)
+    const label = this.add.text(0, -28, labelName(a.name), { fontSize: '10px', color: '#fff', backgroundColor: '#111827' }).setOrigin(0.5)
     this.agentObjs.set(id, { sprite, shadow, ring, label, prevX: a.pos.x, prevY: a.pos.y, facing: 'down', frame: 'idle', timer: 0, role: a.role, index, hitRows: new Map() })
   }
   follow(id: string) { this.followId = id }
@@ -558,7 +558,7 @@ export class PhaserScene extends Phaser.Scene {
     // A paused agent's label says so in both modes: the sprite keeps
     // blinking while step() skips the agent, so without this a frozen
     // agent in the city looked exactly like a live one standing still.
-    for (const a of engine.agents) { this.ensureAgent(a.id); this.agentObjs.get(a.id)!.label.setText(ui.showThoughts ? `${a.name}\n${a.state}${a.paused ? ' · Paused' : ''}` : `${a.name}${a.paused ? ' · Paused' : ''}`) }
+    for (const a of engine.agents) { this.ensureAgent(a.id); this.agentObjs.get(a.id)!.label.setText(ui.showThoughts ? `${labelName(a.name)}\n${a.state}${a.paused ? ' · Paused' : ''}` : `${labelName(a.name)}${a.paused ? ' · Paused' : ''}`) }
     const spriteGeom = engine.agents.map(a => { const p = iso(a.pos.x, a.pos.y); const so = slotOffsets.get(a.id) ?? { dx: 0, dy: 0 }; return { id: a.id, gx: p.sx + so.dx, gy: p.sy + so.dy } })
     const geomById = new Map(spriteGeom.map(s => [s.id, s]))
     for (const group of tileGroups.values()) {
