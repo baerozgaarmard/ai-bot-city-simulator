@@ -53,7 +53,7 @@ export const useUI = create<UIState>((set) => ({
   // registry row for no apparent reason.
   tick: 0, rev: 0, selectedId: engine.agents[0]?.id ?? null, view: 'City', paused: false, speed: 1,
   showThoughts: true, showPaths: false, showLocationLabels: false, logDensity: 'normal', leftCollapsed: narrowAtLoad(), rightCollapsed: narrowAtLoad(), consoleCollapsed: false,
-  search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', memoryOwnerId: null, clearedEvents: new Set<string>(),
+  search: '', roleFilter: '', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', memoryOwnerId: null, clearedEvents: new Set<string>(),
   set: (p) => set(p), sync: () => set((s) => ({ tick: engine.tick, rev: s.rev + 1 })), select: (id) => set({ selectedId: id }),
 }))
 export function selectedAgent(): Agent | null {

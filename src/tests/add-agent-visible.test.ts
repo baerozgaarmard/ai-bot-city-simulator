@@ -25,7 +25,7 @@ describe('a newly added agent is visible', () => {
     expect(submit).toMatch(/const created = engine\.addAgent\(/)
     // Filters that could hide it are cleared and the inspector is
     // opened on it, before the sync that repaints.
-    expect(submit).toMatch(/ui\.set\(\{ search: '', roleFilter: 'All', stateFilter: 'All', \.\.\.openRight\(\) \}\)/)
+    expect(submit).toMatch(/ui\.set\(\{ search: '', roleFilter: '', stateFilter: 'All', \.\.\.openRight\(\) \}\)/)
     expect(submit).toMatch(/ui\.select\(created\.id\)/)
     expect(submit.indexOf('engine.addAgent')).toBeLessThan(submit.indexOf("search: ''"))
     expect(submit.indexOf('ui.select(created.id)')).toBeLessThan(submit.indexOf('ui.sync()'))

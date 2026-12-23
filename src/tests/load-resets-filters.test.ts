@@ -20,7 +20,7 @@ describe('load resets stale search/filters', () => {
     // clearedEvents is the one field not reset to empty: it comes from
     // the save, or loading resurrects the events cleared before saving
     // (see clear-events-persist.test.ts).
-    expect(load).toMatch(/engine\.restore\(s\); const liveEventIds = new Set\(engine\.events\.map\(e => e\.id\)\); ui\.set\(\{ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', memoryOwnerId: null, selectedId: engine\.agents\.some\(a => a\.id === ui\.selectedId\) \? ui\.selectedId : engine\.agents\[0\]\.id, clearedEvents: new Set\(\(s\.clearedEventIds \?\? \[\]\)\.filter\(id => liveEventIds\.has\(id\)\)\) \}\)/)
+    expect(load).toMatch(/engine\.restore\(s\); const liveEventIds = new Set\(engine\.events\.map\(e => e\.id\)\); ui\.set\(\{ search: '', roleFilter: '', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', memoryOwnerId: null, selectedId: engine\.agents\.some\(a => a\.id === ui\.selectedId\) \? ui\.selectedId : engine\.agents\[0\]\.id, clearedEvents: new Set\(\(s\.clearedEventIds \?\? \[\]\)\.filter\(id => liveEventIds\.has\(id\)\)\) \}\)/)
     // The reset runs after the restore, before the sync that repaints —
     // and only on the success path: a missing save returns early and a
     // failed restore throws, so neither reaches it.

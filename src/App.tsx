@@ -151,7 +151,16 @@ export default function App() {
   // "Chef · Walking" row, MOVEMENT over 24 [MOVEMENT] console rows,
   // or episodic over [episodic] memory rows all returned the
   // no-match message, measured in a browser probe at 1400x900.
-  const filtered = useMemo(() => agents.filter(a => (!ui.search || `${a.name} ${a.role} ${a.state}${a.paused ? ' Paused' : ''}`.toLowerCase().includes(ui.search.toLowerCase())) && (ui.roleFilter === 'All' || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
+  // The role filter's no-filter sentinel is the empty string, not
+  // 'All': roles are free text, so an agent whose occupation is
+  // literally "All" put a second identical "All" option in the
+  // select and picking it read as no filter — the registry kept
+  // showing everyone instead of that one agent, measured in a
+  // browser probe. No role can be empty (submitAdd requires one,
+  // restore rejects blank ones), so '' can never collide; the
+  // state/category filters keep 'All', their values being fixed
+  // lists no user text can join.
+  const filtered = useMemo(() => agents.filter(a => (!ui.search || `${a.name} ${a.role} ${a.state}${a.paused ? ' Paused' : ''}`.toLowerCase().includes(ui.search.toLowerCase())) && (!ui.roleFilter || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
   // Paused agents partition first: a paused Working agent is frozen,
   // not active, and counting it as Active (or Idle) hid the pause in
   // the one summary that should show it.
@@ -237,7 +246,7 @@ export default function App() {
     // resets too: it kept the created name, so reopening the dialog and
     // clicking Create only produced the duplicate-name error.
     closeAdd(); setFormError(''); setForm(f => ({ ...f, name: '' }))
-    ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', ...openRight() }); ui.select(created.id); ui.sync()
+    ui.set({ search: '', roleFilter: '', stateFilter: 'All', ...openRight() }); ui.select(created.id); ui.sync()
   }
   // Save must report a failure, not fail silently: saveWorld rejects when
   // IndexedDB itself is unavailable (blocked storage, private mode), and
@@ -279,7 +288,7 @@ export default function App() {
   // the set only ever names events the loaded world actually holds;
   // saves from before the field existed load with nothing cleared, as
   // they always did.
-  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } engine.restore(s); const liveEventIds = new Set(engine.events.map(e => e.id)); ui.set({ search: '', roleFilter: 'All', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', memoryOwnerId: null, selectedId: engine.agents.some(a => a.id === ui.selectedId) ? ui.selectedId : engine.agents[0].id, clearedEvents: new Set((s.clearedEventIds ?? []).filter(id => liveEventIds.has(id))) }); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
+  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } engine.restore(s); const liveEventIds = new Set(engine.events.map(e => e.id)); ui.set({ search: '', roleFilter: '', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', memoryOwnerId: null, selectedId: engine.agents.some(a => a.id === ui.selectedId) ? ui.selectedId : engine.agents[0].id, clearedEvents: new Set((s.clearedEventIds ?? []).filter(id => liveEventIds.has(id))) }); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
   const doReset = () => { if (window.confirm('Reset the simulation? Unsaved progress will be discarded.')) { window.location.reload() } }
   return (
     <div className="h-dvh w-screen flex flex-col bg-[#0a0a0b] text-gray-100 overflow-hidden">
@@ -403,7 +412,7 @@ export default function App() {
                   searches rested on their placeholders alone,
                   measured in a browser probe. */}
               <div className="flex gap-2 mt-2">
-                <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1 min-w-0" value={ui.roleFilter} aria-label="Filter agents by role" onChange={e => ui.set({ roleFilter: e.target.value })}><option>All</option>{[...new Set(agents.map(a => a.role))].map(r => <option key={r}>{r}</option>)}</select>
+                <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1 min-w-0" value={ui.roleFilter} aria-label="Filter agents by role" onChange={e => ui.set({ roleFilter: e.target.value })}><option value="">All</option>{[...new Set(agents.map(a => a.role))].map(r => <option key={r}>{r}</option>)}</select>
                 {/* State options are the engine's fixed state list, not the states agents are in right now: states churn constantly and every one is absent city-wide for long stretches (Conversing 87% of minutes, Commuting 93%, in a 20k-minute probe), so a derived list dropped the selected state mid-filter — the select went blank (its value matched no option) and the registry emptied to 'No agents match' while the header still showed 24 agents, minutes after the user picked the filter. The role select beside it stays derived: roles are open-ended (Add Agent takes free text) and never disappear live. */}
                 <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1 min-w-0" value={ui.stateFilter} aria-label="Filter agents by state" onChange={e => ui.set({ stateFilter: e.target.value })}><option>All</option>{AGENT_STATES.map(s => <option key={s}>{s}</option>)}</select>
               </div>
