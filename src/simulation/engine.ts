@@ -1127,12 +1127,19 @@ export class SimEngine {
     // the whole city at once and sending everyone to the bus stop at
     // the next rush hour instead of work.
     const lastCommute = [...this.lastCommute]
-    // Same retention rule as log(): the snapshot keeps the newest 200
-    // events, which used to drop every source event a saved memory
-    // links to — a load left 100% of memories dangling (222/222 in a
-    // 20k-minute probe). Keep referenced events alongside the newest 200.
-    const referenced = new Set(this.memories.map(m => m.sourceEventId))
-    const events = this.events.filter((ev, i) => i < 200 || referenced.has(ev.id))
+    // The snapshot carries the whole live log, not a slice of it: it
+    // used to keep only the newest 200 events plus the ones live
+    // memories link to, while log()'s live cap is 500 plus referenced
+    // — so Save/Load silently discarded about half the log (591 live
+    // events became 298 after a round-trip at 6,000 sim-minutes on
+    // seed 42, the 293 lost rows all GOAL/MOVEMENT, since only SOCIAL
+    // rows are memory-referenced), Metrics "Events" dropped with it,
+    // and console/Event Log searches lost the rows. Keeping every
+    // event also keeps every memory's sourceEventId resolvable, the
+    // dangling-link failure the referenced retention was added for;
+    // restore() caps a forged save at the same 500-plus-referenced
+    // bound, so the saved log stays bounded as the live one is.
+    const events = this.events
     // The RNG's sequence position travels with the world, like the
     // clocks above: the seed alone only reproduces the world from its
     // start, so a load used to continue with whatever sequence the

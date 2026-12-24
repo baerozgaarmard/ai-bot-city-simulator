@@ -57,8 +57,9 @@ describe('cleared events stay cleared across save/load', () => {
     expect(saved.clearedEventIds).toBeUndefined()
     const restored = new SimEngine(7)
     restored.restore(JSON.parse(JSON.stringify(saved)))
-    // snapshot() keeps the newest 200 events plus memory-referenced
-    // ones, so the restored count is the snapshot's, not the live one.
+    // snapshot() carries the whole live log (see
+    // snapshot-event-log.test.ts), so the restored count is the
+    // snapshot's.
     expect(restored.events.length).toBe(saved.events.length)
     expect(restored.events.length).toBeGreaterThan(0)
   }, 60000)

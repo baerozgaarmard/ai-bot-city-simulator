@@ -56,6 +56,13 @@ describe('restore() re-derives memory scores', () => {
     const snap: any = src.snapshot()
     const owner = snap.agents[0].id
     pairUp(snap)
+    // The synthetic quartets below stand alone as the save's whole
+    // history: snapshot() carries the full live log, whose genuine
+    // early rows are impossible predecessors for a tick-10 park
+    // conversation between these agents, so restore()'s sequence
+    // check would rightly drop the forged source events (and their
+    // memories) before the score re-derivation this test exercises.
+    snap.events = []
     snap.memories = [
       ...quartet(snap, mem(snap, { id: 'mem-ep-zero', tick: 10, importance: 0, valence: -1, sourceEventId: 'ev-10' })),
       ...quartet(snap, mem(snap, { id: 'mem-ep-frac', tick: 20, importance: 3.5, valence: 0, sourceEventId: 'ev-20' })),
