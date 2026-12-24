@@ -47,11 +47,10 @@ describe('search boxes match the text their rows display', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
     // Registry row: name, role, state (and Paused).
-    expect(src).toContain('`${a.name} ${a.role} ${a.state}${a.paused ? \' Paused\' : \'\'}`.toLowerCase().includes(ui.search.toLowerCase())')
+    expect(src).toContain("matchesSearch(`${a.name} ${a.role} ${a.state}${a.paused ? ' Paused' : ''}`, ui.search)")
     // Console row: [time] [category] agentName: message.
-    expect(src).toContain('`${e.time} ${e.category} ${e.agentName} ${e.message}`.toLowerCase().includes(ui.consoleSearch.toLowerCase())')
+    expect(src).toContain('matchesSearch(`${e.time} ${e.category} ${e.agentName} ${e.message}`, ui.consoleSearch)')
     // Memories row: [type] tick N: owner — summary.
-    expect(src).toContain('m.type.includes(q)')
-    expect(src).toContain('`tick ${m.tick}`.includes(q)')
+    expect(src).toContain('matchesSearch(`${m.type} tick ${m.tick} ${agentName(m.ownerId)} ${m.agentIds.map(agentName).join(\' \')} ${m.summary}`, ui.memorySearch)')
   })
 })

@@ -13,6 +13,20 @@ const resetCamera = async () => (await import('./city/PhaserScene')).resetCamera
 
 const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', icon: Users, label: 'Agents' }, { id: 'Locations', icon: MapPin, label: 'Locations' }, { id: 'Memories', icon: Brain, label: 'Memories' }, { id: 'Event Log', icon: ListOrdered, label: 'Event Log' }, { id: 'Settings', icon: SettingsIcon, label: 'Settings' }]
 
+// A search matches when every word in it appears in the row, in any
+// order: the three search boxes used to do one exact-substring match
+// against the row's fields joined in display order, so the same words
+// found the row or emptied the list depending on the order they were
+// typed in — "Bob Chef" found Bob's "Bob / Chef · Walking" registry
+// row but "Chef Bob" and "Bob Walking" (the role sits between name
+// and state) returned "No agents match", "MOVEMENT Bob" matched his
+// console rows but "Bob MOVEMENT" returned "No events match", and a
+// double space ("bob  chef", as mobile autocomplete leaves) matched
+// nothing at all, measured in a browser probe at 1400x900. Splitting
+// the query into terms also makes a spaces-only search match
+// everything, like an empty one, instead of nothing.
+export const matchesSearch = (haystack: string, query: string) => query.toLowerCase().split(/\s+/).filter(Boolean).every(term => haystack.toLowerCase().includes(term))
+
 export default function App() {
   const ui = useUI(); const [showAdd, setShowAdd] = useState(false)
   const addBtnRef = useRef<HTMLButtonElement>(null)
@@ -160,7 +174,7 @@ export default function App() {
   // restore rejects blank ones), so '' can never collide; the
   // state/category filters keep 'All', their values being fixed
   // lists no user text can join.
-  const filtered = useMemo(() => agents.filter(a => (!ui.search || `${a.name} ${a.role} ${a.state}${a.paused ? ' Paused' : ''}`.toLowerCase().includes(ui.search.toLowerCase())) && (!ui.roleFilter || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
+  const filtered = useMemo(() => agents.filter(a => matchesSearch(`${a.name} ${a.role} ${a.state}${a.paused ? ' Paused' : ''}`, ui.search) && (!ui.roleFilter || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
   // Paused agents partition first: a paused Working agent is frozen,
   // not active, and counting it as Active (or Idle) hid the pause in
   // the one summary that should show it.
@@ -180,7 +194,7 @@ export default function App() {
   // The Clear button records the retained ids in ui.clearedEvents;
   // both log displays filter them out, and events logged after the
   // clear show normally.
-  const consoleEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id) && (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && (!ui.consoleSearch || `${e.time} ${e.category} ${e.agentName} ${e.message}`.toLowerCase().includes(ui.consoleSearch.toLowerCase()))).slice(0, ui.consoleDensity === 'low' ? 50 : ui.consoleDensity === 'high' ? 300 : 150), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.consoleDensity, ui.clearedEvents])
+  const consoleEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id) && (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && matchesSearch(`${e.time} ${e.category} ${e.agentName} ${e.message}`, ui.consoleSearch)).slice(0, ui.consoleDensity === 'low' ? 50 : ui.consoleDensity === 'high' ? 300 : 150), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.consoleDensity, ui.clearedEvents])
   // The Memories and Event Log rows are computed here, not inline in
   // the JSX, so their length is known: both views rendered a bare
   // heading over empty space when they had nothing to show — a fresh
@@ -206,7 +220,7 @@ export default function App() {
   // 1000" — and unlike the console's density slice there is no fuller
   // list behind this view. Matches are counted whole, rows capped,
   // and the view below says how many of how many it is showing.
-  const memoryMatches = useMemo(() => engine.memories.filter(m => { const q = ui.memorySearch.toLowerCase(); return (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && (!q || m.type.includes(q) || `tick ${m.tick}`.includes(q) || m.summary.toLowerCase().includes(q) || agentName(m.ownerId).toLowerCase().includes(q) || m.agentIds.some(id => agentName(id).toLowerCase().includes(q))) }), [ui.tick, ui.rev, ui.memorySearch, ui.memoryOwnerId])
+  const memoryMatches = useMemo(() => engine.memories.filter(m => (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && matchesSearch(`${m.type} tick ${m.tick} ${agentName(m.ownerId)} ${m.agentIds.map(agentName).join(' ')} ${m.summary}`, ui.memorySearch)), [ui.tick, ui.rev, ui.memorySearch, ui.memoryOwnerId])
   const memoryRows = memoryMatches.slice(0, 200)
   const logEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id)), [ui.tick, ui.rev, ui.clearedEvents])
   const recentMemories = sel ? engine.memories.filter(m => m.ownerId === sel.id).slice(0, 5) : []

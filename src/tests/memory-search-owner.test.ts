@@ -38,8 +38,7 @@ describe('memory search owner', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
     const view = src.slice(src.indexOf('const memoryMatches'), src.indexOf("ui.view === 'Event Log'"))
-    expect(view).toContain('agentName(m.ownerId).toLowerCase().includes(q)')
-    expect(view).toContain('m.agentIds.some(id => agentName(id).toLowerCase().includes(q))')
+    expect(view).toContain('${agentName(m.ownerId)} ${m.agentIds.map(agentName).join(\' \')}')
     expect(view).toContain('{agentName(m.ownerId)} — {m.summary}')
   })
 
