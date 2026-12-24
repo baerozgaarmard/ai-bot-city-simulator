@@ -513,11 +513,20 @@ export default function App() {
                   every event — 204 rows at both low and high in a
                   browser probe, against the console's 50 and 204 — so
                   the setting looked broken from the view it named. */}
+              {/* The labels centre their controls: as plain flex rows
+                  align-items defaults to stretch, so each control
+                  stretched to its wrapped label's full height — at
+                  390x844 the Location labels checkbox measured 13x72
+                  and the density select 77x48 against its natural
+                  77x26, and at 320x568 they measured 13x96 and
+                  77x72, the select a tall empty box with its value
+                  centred in it, measured in a browser probe. Centred,
+                  every control keeps its natural height. */}
               {ui.view === 'Settings' && <div className="space-y-3"><h2 className="text-xl font-bold">Settings</h2>
-                <label className="flex gap-2"><input type="checkbox" checked={ui.showStateLabels} onChange={e => ui.set({ showStateLabels: e.target.checked })} /> State labels</label>
-                <label className="flex gap-2"><input type="checkbox" checked={ui.showPaths} onChange={e => ui.set({ showPaths: e.target.checked })} /> Path visualization</label>
-                <label className="flex gap-2"><input type="checkbox" checked={ui.showLocationLabels} onChange={e => ui.set({ showLocationLabels: e.target.checked })} /> Location labels (off by default; buildings render without them)</label>
-                <label className="flex gap-2">Event console density <select className="bg-gray-900 border border-gray-700 rounded" value={ui.consoleDensity} onChange={e => ui.set({ consoleDensity: e.target.value as any })}><option value="low">low</option><option value="normal">normal</option><option value="high">high</option></select></label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={ui.showStateLabels} onChange={e => ui.set({ showStateLabels: e.target.checked })} /> State labels</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={ui.showPaths} onChange={e => ui.set({ showPaths: e.target.checked })} /> Path visualization</label>
+                <label className="flex items-center gap-2"><input type="checkbox" checked={ui.showLocationLabels} onChange={e => ui.set({ showLocationLabels: e.target.checked })} /> Location labels (off by default; buildings render without them)</label>
+                <label className="flex items-center gap-2">Event console density <select className="bg-gray-900 border border-gray-700 rounded" value={ui.consoleDensity} onChange={e => ui.set({ consoleDensity: e.target.value as any })}><option value="low">low</option><option value="normal">normal</option><option value="high">high</option></select></label>
                 <p className="text-sm text-gray-400">Simulation runs locally in your browser. No backend, no account, no external AI. Optional browser-local LLM is not enabled — the rules-based engine is the default and only decision loop in this build.</p>
                 <button className="px-3 py-1 bg-gray-800 rounded" onClick={resetCamera}>Reset Camera</button>
               </div>}
