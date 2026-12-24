@@ -27,7 +27,7 @@ describe('empty lists say they are empty', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const app = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
     // The rows are computed before the JSX so their length is known.
-    expect(app).toMatch(/const memoryRows = useMemo/)
+    expect(app).toMatch(/const memoryMatches = useMemo/)
     expect(app).toMatch(/const logEvents = useMemo/)
     expect(app).toContain("{memoryRows.length === 0 && <p className=\"text-sm text-gray-400 py-1\">{ui.memorySearch || ui.memoryOwnerId ? 'No memories match this search.' : 'No memories yet — agents form memories by talking in the park or cafe.'}</p>}")
     expect(app).toContain("{logEvents.length === 0 && <p className=\"text-sm text-gray-400 py-1\">No events to show.</p>}")
