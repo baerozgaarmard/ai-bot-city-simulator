@@ -180,7 +180,7 @@ export default function App() {
   // The Clear button records the retained ids in ui.clearedEvents;
   // both log displays filter them out, and events logged after the
   // clear show normally.
-  const consoleEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id) && (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && (!ui.consoleSearch || `${e.time} ${e.category} ${e.agentName} ${e.message}`.toLowerCase().includes(ui.consoleSearch.toLowerCase()))).slice(0, ui.logDensity === 'low' ? 50 : ui.logDensity === 'high' ? 300 : 150), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.logDensity, ui.clearedEvents])
+  const consoleEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id) && (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && (!ui.consoleSearch || `${e.time} ${e.category} ${e.agentName} ${e.message}`.toLowerCase().includes(ui.consoleSearch.toLowerCase()))).slice(0, ui.consoleDensity === 'low' ? 50 : ui.consoleDensity === 'high' ? 300 : 150), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.consoleDensity, ui.clearedEvents])
   // The Memories and Event Log rows are computed here, not inline in
   // the JSX, so their length is known: both views rendered a bare
   // heading over empty space when they had nothing to show — a fresh
@@ -502,11 +502,22 @@ export default function App() {
               {ui.view === 'Locations' && <div><h2 className="text-xl font-bold mb-3">Locations</h2>{LOCATIONS.map(l => <div key={l.id} className="py-2 border-b border-gray-800 flex max-sm:flex-col sm:justify-between gap-2"><span className="min-w-0">{l.name} ({l.type}) — entrance ({l.entrance.x}, {l.entrance.y}) — actions: {l.actions.join(', ')}</span><button className="px-2 py-1 bg-gray-800 rounded shrink-0 self-start whitespace-nowrap" aria-label={`Focus ${l.name} in City`} onClick={() => { ui.set({ view: 'City', ...closeDrawers() }); focusLocation(l.id); focusView('City') }}>Focus in City</button></div>)}</div>}
               {ui.view === 'Memories' && <div><h2 className="text-xl font-bold mb-3">Memories</h2><input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 mb-3" placeholder="Search memories…" value={ui.memorySearch} onChange={e => ui.set({ memorySearch: e.target.value, memoryOwnerId: null })} aria-label="Search memories" />{memoryMatches.length > memoryRows.length && <p className="text-sm text-gray-400 py-1">Showing the newest {memoryRows.length} of {memoryMatches.length} memories — search to narrow the list.</p>}{memoryRows.length === 0 && <p className="text-sm text-gray-400 py-1">{ui.memorySearch || ui.memoryOwnerId ? 'No memories match this search.' : 'No memories yet — agents form memories by talking in the park or cafe.'}</p>}{memoryRows.map(m => <p key={m.id} className="py-1 border-b border-gray-800 text-sm">[{m.type}] tick {m.tick}: {agentName(m.ownerId)} — {m.summary} — importance {m.importance}. Relevance: {engine.relevanceWhy(m)}</p>)}</div>}
               {ui.view === 'Event Log' && <div><h2 className="text-xl font-bold mb-3">Event Log</h2>{logEvents.length === 0 && <p className="text-sm text-gray-400 py-1">No events to show.</p>}{logEvents.map(e => <p key={e.id} className="py-1 border-b border-gray-800 text-sm font-mono">[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}</div>}
+              {/* The Settings labels name what they control: the label
+                  toggle was "Thought labels" but the canvas label's
+                  second line prints the agent's state, never its
+                  thought (that lives in the inspector), so unchecking
+                  it hid the state while the thought stayed put; and
+                  the density select was "Event-log density" but its
+                  50/150/300 slice caps the Event Console's rows
+                  (consoleEvents above) while the Event Log view lists
+                  every event — 204 rows at both low and high in a
+                  browser probe, against the console's 50 and 204 — so
+                  the setting looked broken from the view it named. */}
               {ui.view === 'Settings' && <div className="space-y-3"><h2 className="text-xl font-bold">Settings</h2>
-                <label className="flex gap-2"><input type="checkbox" checked={ui.showThoughts} onChange={e => ui.set({ showThoughts: e.target.checked })} /> Thought labels</label>
+                <label className="flex gap-2"><input type="checkbox" checked={ui.showStateLabels} onChange={e => ui.set({ showStateLabels: e.target.checked })} /> State labels</label>
                 <label className="flex gap-2"><input type="checkbox" checked={ui.showPaths} onChange={e => ui.set({ showPaths: e.target.checked })} /> Path visualization</label>
                 <label className="flex gap-2"><input type="checkbox" checked={ui.showLocationLabels} onChange={e => ui.set({ showLocationLabels: e.target.checked })} /> Location labels (off by default; buildings render without them)</label>
-                <label className="flex gap-2">Event-log density <select className="bg-gray-900 border border-gray-700 rounded" value={ui.logDensity} onChange={e => ui.set({ logDensity: e.target.value as any })}><option value="low">low</option><option value="normal">normal</option><option value="high">high</option></select></label>
+                <label className="flex gap-2">Event console density <select className="bg-gray-900 border border-gray-700 rounded" value={ui.consoleDensity} onChange={e => ui.set({ consoleDensity: e.target.value as any })}><option value="low">low</option><option value="normal">normal</option><option value="high">high</option></select></label>
                 <p className="text-sm text-gray-400">Simulation runs locally in your browser. No backend, no account, no external AI. Optional browser-local LLM is not enabled — the rules-based engine is the default and only decision loop in this build.</p>
                 <button className="px-3 py-1 bg-gray-800 rounded" onClick={resetCamera}>Reset Camera</button>
               </div>}

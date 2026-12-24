@@ -4,7 +4,7 @@ import type { Agent } from '../simulation/types'
 
 interface UIState {
   tick: number; rev: number; selectedId: string | null; view: string; paused: boolean; speed: number
-  showThoughts: boolean; showPaths: boolean; showLocationLabels: boolean; logDensity: 'low' | 'normal' | 'high'; leftCollapsed: boolean; rightCollapsed: boolean; consoleCollapsed: boolean
+  showStateLabels: boolean; showPaths: boolean; showLocationLabels: boolean; consoleDensity: 'low' | 'normal' | 'high'; leftCollapsed: boolean; rightCollapsed: boolean; consoleCollapsed: boolean
   search: string; roleFilter: string; stateFilter: string; consoleSearch: string; consoleCategory: string; memorySearch: string
   // Exact owner filter for the Memories view, set by the inspector's
   // View Memories button. The button used to filter by putting the
@@ -52,7 +52,7 @@ export const useUI = create<UIState>((set) => ({
   // pathless with Path visualization on, until the user clicked her
   // registry row for no apparent reason.
   tick: 0, rev: 0, selectedId: engine.agents[0]?.id ?? null, view: 'City', paused: false, speed: 1,
-  showThoughts: true, showPaths: false, showLocationLabels: false, logDensity: 'normal', leftCollapsed: narrowAtLoad(), rightCollapsed: narrowAtLoad(), consoleCollapsed: false,
+  showStateLabels: true, showPaths: false, showLocationLabels: false, consoleDensity: 'normal', leftCollapsed: narrowAtLoad(), rightCollapsed: narrowAtLoad(), consoleCollapsed: false,
   search: '', roleFilter: '', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', memoryOwnerId: null, clearedEvents: new Set<string>(),
   set: (p) => set(p), sync: () => set((s) => ({ tick: engine.tick, rev: s.rev + 1 })), select: (id) => set({ selectedId: id }),
 }))
