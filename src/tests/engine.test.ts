@@ -513,7 +513,7 @@ describe('engine', () => {
     // Regression: resetAgent restarted the agent's stats, goal and
     // conversation state, but left lastSocial/lastShop/lastCommute
     // untouched — the per-agent clocks that add a time-based bonus to
-    // Socialize (up to +45), Shop (up to +30) and Commute (up to +30)
+    // Socialize (up to +80), Shop (up to +45) and Commute (up to +30)
     // in pickGoal. After a 10k-minute run those clocks are hours old
     // (Noah's loneliness clock 33 hours stale on seed 42, Peter's shop
     // clock 46 hours), so a reset agent came back with inflated

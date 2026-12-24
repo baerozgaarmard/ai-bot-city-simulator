@@ -219,10 +219,17 @@ export class SimEngine {
   // every agent with sociability under ~48. The Relationships panel
   // showed "No relationships yet" for those agents forever, and the
   // whole city managed only 134-184 conversations in 21 sim-days.
-  // The bonus caps at 45 (about two days alone): enough that the most
-  // curious agent (Quinn, 36 + 45 = 81) eventually outbids Shop (76),
-  // and the least sociable (Leo, 28) eventually outbids Work's
-  // off-hours floor, but a single social outing resets it, so in
+  // The bonus caps at 80: at seed traits 45 was enough (Quinn,
+  // 36 + 45 = 81, outbids Shop's 76), but the sociability slider and
+  // the Add Agent form can take the base to 0 — and then a 45 cap
+  // left Socialize below Shop's floor (curiosity * 0.8, 64 for
+  // Alice, 76 for Diana/Quinn, 48 for an added agent) forever:
+  // Alice at sociability 20 or less, and an added agent at 0, spent
+  // 0 minutes Socializing or Conversing in 30k-minute probes, the
+  // dead-goal failure reopened at the slider's low end the way the
+  // satiation penalty closed it at 100. A cap above every Shop
+  // floor means days alone eventually outbid shopping whatever the
+  // slider says, while a single social outing resets it, so in
   // steady state it stays low and never outbids work, meals or sleep
   // the way a flat base would.
   private lastSocial = new Map<string, number>()
@@ -449,7 +456,7 @@ export class SimEngine {
     // city's conversations (574 -> 318 in 30k minutes on seed 42);
     // the six-hour decay keeps them at 544.
     const socialHours = (this.simMinutes - (this.lastSocial.get(a.id) ?? this.simMinutes)) / 60
-    candidates.push(['Socialize', this.locById(this.rng() > 0.5 ? 'park' : 'cafe'), 'Socializing', 'Socializing', 40, a.personality.sociability * 0.8 + (a.mood < 50 ? 20 : 0) + Math.min(45, socialHours) - 12 * Math.max(0, 1 - socialHours / 6)])
+    candidates.push(['Socialize', this.locById(this.rng() > 0.5 ? 'park' : 'cafe'), 'Socializing', 'Socializing', 40, a.personality.sociability * 0.8 + (a.mood < 50 ? 20 : 0) + Math.min(80, socialHours) - 12 * Math.max(0, 1 - socialHours / 6)])
     // Shop used to score 25 + curiosity * 0.2 (29-44), below every other
     // goal's floor — Work is 70+ in the day, Sleep 90+ at night, Rest up
     // to 110, Eat up to 160, Socialize up to 88 — so it could only win
@@ -1085,8 +1092,8 @@ export class SimEngine {
     a.paused = false; a.activityUntil = 0; a.cooldownUntil = 0; (a as any)._target = undefined
     // A reset restarts the agent's goal clocks too: lastSocial,
     // lastShop and lastCommute are per-agent state on the simMinutes
-    // timeline, and the time-based bonuses they feed (up to +45 for
-    // Socialize, +30 each for Shop and Commute) are what pickGoal
+    // timeline, and the time-based bonuses they feed (up to +80 for
+    // Socialize, +45 for Shop and +30 for Commute) are what pickGoal
     // reads. A reset agent kept clocks that could be days old — after
     // a 10k-minute run Noah's loneliness clock was 33 hours stale, so
     // his Socialize utility came back inflated by +33 and Peter's Shop
@@ -2527,7 +2534,7 @@ export class SimEngine {
     // bounded the clocks from above: WorldSchema's z.number()
     // accepts negatives, fractions and -Infinity, so a hand-edited
     // save with lastSocial -100000 loaded and handed the agent the
-    // maximum +45 loneliness bonus at once (the bonus is
+    // maximum +80 loneliness bonus at once (the bonus is
     // simMinutes - at, capped) — the city-wide rush the comments
     // below claim a load never triggers, reached from below instead
     // of above; -Infinity even broke the next save, since

@@ -15,7 +15,7 @@ const clockOf = (snap: any, field: string, id: string) => snap[field].find((r: a
 // agents. restore() bounded the clocks only from above and
 // destructured each saved row unchecked, so a hand-edited save
 // broke that in three ways at once: a lastSocial of -100000 loaded
-// and handed the agent the maximum +45 loneliness bonus on the
+// and handed the agent the maximum +80 loneliness bonus on the
 // first decision tick (the bonus is simMinutes - at, capped) —
 // the load-time rush the clock comments claim to prevent; ghost
 // ids and self-pairs were kept and re-saved forever; and a null
