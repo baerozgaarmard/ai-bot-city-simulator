@@ -26,7 +26,7 @@ describe('Settings labels name what they control', () => {
     expect(app).not.toContain('> Thought labels<')
     // Premise: the density slice caps the console rows; the Event Log
     // view's rows are the full filtered log with no slice.
-    expect(app).toMatch(/const consoleEvents = useMemo\(\(\) => engine\.events\.filter\(.*\.slice\(0, ui\.consoleDensity === 'low' \? 50 : ui\.consoleDensity === 'high' \? 300 : 150\)/)
+    expect(app).toContain("const consoleEvents = consoleMatches.slice(0, ui.consoleDensity === 'low' ? 50 : ui.consoleDensity === 'high' ? 300 : 150)")
     expect(app).toContain('const logEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id)), [ui.tick, ui.rev, ui.clearedEvents])')
     expect(app).toContain('Event console density <select')
     expect(app).not.toContain('>Event-log density <')

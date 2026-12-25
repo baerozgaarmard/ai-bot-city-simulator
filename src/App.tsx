@@ -194,7 +194,17 @@ export default function App() {
   // The Clear button records the retained ids in ui.clearedEvents;
   // both log displays filter them out, and events logged after the
   // clear show normally.
-  const consoleEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id) && (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && matchesSearch(`${e.time} ${e.category} ${e.agentName} ${e.message}`, ui.consoleSearch)).slice(0, ui.consoleDensity === 'low' ? 50 : ui.consoleDensity === 'high' ? 300 : 150), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.consoleDensity, ui.clearedEvents])
+  // The density slice must not be silent: after 6,000 sim-minutes
+  // on seed 42 the log holds 591 events and a MOVEMENT filter matches
+  // 247, so the default 150-row slice hid 97 matching rows with
+  // nothing saying so (even high density hid 291 of 591 unfiltered)
+  // and the list looked complete. The Event Log view lists every
+  // event but has no search or category filter, so a filtered
+  // console's hidden matches were reachable nowhere as a list.
+  // Matches are counted whole before the slice and the list below
+  // says how many of how many it is showing, like the Memories cap.
+  const consoleMatches = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id) && (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && matchesSearch(`${e.time} ${e.category} ${e.agentName} ${e.message}`, ui.consoleSearch)), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.clearedEvents])
+  const consoleEvents = consoleMatches.slice(0, ui.consoleDensity === 'low' ? 50 : ui.consoleDensity === 'high' ? 300 : 150)
   // The Memories and Event Log rows are computed here, not inline in
   // the JSX, so their length is known: both views rendered a bare
   // heading over empty space when they had nothing to show — a fresh
@@ -621,6 +631,7 @@ export default function App() {
                   unnamed box around the list, measured in a browser
                   probe at 1400x900. */}
               <div className="flex-1 min-h-16 overflow-auto px-3 py-1 font-mono text-xs" tabIndex={0} role="region" aria-label="Event list">
+                {consoleMatches.length > consoleEvents.length && <p className="text-gray-400">Showing the newest {consoleEvents.length} of {consoleMatches.length} events — narrow the search/filter to see older ones.</p>}
                 {consoleEvents.length === 0 && <p className="text-gray-400">{ui.consoleSearch || ui.consoleCategory !== 'All' ? 'No events match this search/filter.' : 'No events to show.'}</p>}
                 {consoleEvents.map(e => <p key={e.id}>[{e.time}] [{e.category}] {e.agentName}: {e.message}</p>)}
               </div>

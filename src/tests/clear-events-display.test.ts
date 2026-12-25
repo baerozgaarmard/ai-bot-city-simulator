@@ -45,7 +45,7 @@ describe('Clear actually clears the displayed log', () => {
     // Clear records the retained ids after clearEvents() runs.
     expect(app).toMatch(/engine\.clearEvents\(\); ui\.set\(\{ clearedEvents: new Set\(engine\.events\.map\(e => e\.id\)\) \}\)/)
     // Both log displays filter them out.
-    expect(app).toMatch(/consoleEvents = useMemo\(\(\) => engine\.events\.filter\(e => !ui\.clearedEvents\.has\(e\.id\)/)
+    expect(app).toMatch(/consoleMatches = useMemo\(\(\) => engine\.events\.filter\(e => !ui\.clearedEvents\.has\(e\.id\)/)
     expect(app).toMatch(/const logEvents = useMemo\(\(\) => engine\.events\.filter\(e => !ui\.clearedEvents\.has\(e\.id\)\)/)
     expect(app).toMatch(/Event Log<\/h2>.*\{logEvents\.map/)
     // A load replaces the world, so the cleared set comes from the
