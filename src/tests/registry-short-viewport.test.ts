@@ -20,7 +20,7 @@ describe('agent registry stays usable on short viewports', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const app = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
     expect(app).toMatch(/<aside className="w-72 border-r border-gray-800 flex flex-col min-h-0 shrink-0 overflow-y-auto /)
-    expect(app).toMatch(/<div className="flex-1 min-h-32 overflow-auto p-2 space-y-1">/)
+    expect(app).toMatch(/<div ref=\{registryListRef\} className="flex-1 min-h-32 overflow-auto p-2 space-y-1">/)
     expect(app).toMatch(/<div className="p-3 border-t border-gray-800 text-sm space-y-1 shrink-0">/)
     // Overflow arithmetic from the probe.
     const headerH = 118, metricsH = 217, listFloor = 128

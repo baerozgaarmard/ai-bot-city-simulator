@@ -41,6 +41,23 @@ export default function App() {
   const leftToggleRef = useRef<HTMLButtonElement>(null)
   const rightToggleRef = useRef<HTMLButtonElement>(null)
   const consoleToggleRef = useRef<HTMLButtonElement>(null)
+  // A focused registry row can unmount under the user: under a state
+  // filter (or a search matching the state, e.g. "Walking") the row
+  // leaves the list the moment its agent changes state, which Walking
+  // agents do every few sim-minutes, and keyboard focus fell to
+  // <body> — the next Tab restarted from the header (measured in a
+  // browser probe: filter state=Walking, focus Alice's row,
+  // activeElement BODY within a second of her arrival). The effect
+  // below rescues focus to the first remaining row, or the search box
+  // when none remain, but only when focus actually fell to <body>
+  // just after the row held it: the timestamp refreshes on every sync
+  // while the row keeps focus, so tabbing or clicking to another
+  // control first (focus there when the row leaves), or clicking a
+  // non-focusable part of the page long before it leaves, never gets
+  // focus stolen back.
+  const registrySearchRef = useRef<HTMLInputElement>(null)
+  const registryListRef = useRef<HTMLDivElement>(null)
+  const focusedRowRef = useRef<{ id: string; at: number } | null>(null)
   const toggleFocus = (ref: { current: HTMLButtonElement | null }, patch: Parameters<typeof ui.set>[0]) => { ui.set(patch); requestAnimationFrame(() => ref.current?.focus()) }
   // Three view-switch buttons unmount themselves when activated, so
   // keyboard focus fell to <body> and the next Tab restarted from
@@ -175,6 +192,15 @@ export default function App() {
   // state/category filters keep 'All', their values being fixed
   // lists no user text can join.
   const filtered = useMemo(() => agents.filter(a => matchesSearch(`${a.name} ${a.role} ${a.state}${a.paused ? ' Paused' : ''}`, ui.search) && (!ui.roleFilter || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
+  useEffect(() => {
+    const focused = focusedRowRef.current
+    if (!focused) return
+    if (filtered.some(a => a.id === focused.id)) { if ((document.activeElement as HTMLElement | null)?.dataset.agentId === focused.id) focused.at = Date.now(); return }
+    if (document.activeElement !== document.body || Date.now() - focused.at > 2000) return
+    focusedRowRef.current = null
+    const target = registryListRef.current?.querySelector<HTMLButtonElement>('button') ?? registrySearchRef.current
+    target?.focus()
+  }, [filtered])
   // Paused agents partition first: a paused Working agent is frozen,
   // not active, and counting it as Active (or Idle) hid the pause in
   // the one summary that should show it.
@@ -426,7 +452,7 @@ export default function App() {
           <aside className="w-72 border-r border-gray-800 flex flex-col min-h-0 shrink-0 overflow-y-auto max-lg:absolute max-lg:inset-y-0 max-lg:left-14 max-lg:z-40 max-lg:max-w-[calc(100vw-3.5rem)] max-lg:bg-[#0a0a0b] max-lg:shadow-2xl" aria-label="Agent Registry">
             <div className="p-3 border-b border-gray-800 shrink-0">
               <h2 className="font-semibold mb-2">Agent Registry</h2>
-              <input className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 text-sm" placeholder="Search agents…" value={ui.search} onChange={e => ui.set({ search: e.target.value })} aria-label="Search agents" />
+              <input ref={registrySearchRef} className="w-full bg-gray-900 border border-gray-700 rounded px-2 py-1 text-sm" placeholder="Search agents…" value={ui.search} onChange={e => ui.set({ search: e.target.value })} aria-label="Search agents" />
               {/* Both selects can shrink (min-w-0): flex-1 alone
                   cannot go below the longest option, so on a 320px
                   phone the role select held 152px and the state
@@ -449,7 +475,7 @@ export default function App() {
                 <select className="bg-gray-900 border border-gray-700 rounded text-sm flex-1 min-w-0" value={ui.stateFilter} aria-label="Filter agents by state" onChange={e => ui.set({ stateFilter: e.target.value })}><option>All</option>{AGENT_STATES.map(s => <option key={s}>{s}</option>)}</select>
               </div>
             </div>
-            <div className="flex-1 min-h-32 overflow-auto p-2 space-y-1">
+            <div ref={registryListRef} className="flex-1 min-h-32 overflow-auto p-2 space-y-1">
               {/* The selected row carries aria-current, not just the
                   emerald ring: Alice, the agent the inspector opens
                   on, differed from every other row only by those ring
@@ -463,7 +489,7 @@ export default function App() {
                   Chef · Walking Walking", and "… · Paused Walking
                   (paused)" for a paused agent, measured in a browser
                   probe). The title stays for the hover tooltip. */}
-              {filtered.map(a => <button key={a.id} onClick={() => ui.select(a.id)} aria-current={ui.selectedId === a.id ? 'true' : undefined} className={`w-full text-left p-2 rounded flex items-center gap-2 ${ui.selectedId === a.id ? 'bg-gray-800 ring-1 ring-emerald-500' : 'hover:bg-gray-900'}`}><AgentAvatar role={a.role} index={agents.indexOf(a)} size={24} /><span className="flex-1 min-w-0"><span className="block truncate font-medium">{a.name}</span><span className="block truncate text-xs text-gray-400">{a.role} · {a.state}{a.paused ? ' · Paused' : ''}</span></span><span aria-hidden className={`w-2 h-2 rounded-full ${a.paused ? 'bg-gray-500' : a.state === 'Idle' ? 'bg-amber-400' : 'bg-emerald-400'}`} title={a.paused ? `${a.state} (paused)` : a.state} /></button>)}
+              {filtered.map(a => <button key={a.id} data-agent-id={a.id} onFocus={() => { focusedRowRef.current = { id: a.id, at: Date.now() } }} onClick={() => ui.select(a.id)} aria-current={ui.selectedId === a.id ? 'true' : undefined} className={`w-full text-left p-2 rounded flex items-center gap-2 ${ui.selectedId === a.id ? 'bg-gray-800 ring-1 ring-emerald-500' : 'hover:bg-gray-900'}`}><AgentAvatar role={a.role} index={agents.indexOf(a)} size={24} /><span className="flex-1 min-w-0"><span className="block truncate font-medium">{a.name}</span><span className="block truncate text-xs text-gray-400">{a.role} · {a.state}{a.paused ? ' · Paused' : ''}</span></span><span aria-hidden className={`w-2 h-2 rounded-full ${a.paused ? 'bg-gray-500' : a.state === 'Idle' ? 'bg-amber-400' : 'bg-emerald-400'}`} title={a.paused ? `${a.state} (paused)` : a.state} /></button>)}
               {filtered.length === 0 && <p className="text-sm text-gray-400 p-2">No agents match this search/filter.</p>}
             </div>
             <div className="p-3 border-t border-gray-800 text-sm space-y-1 shrink-0">
