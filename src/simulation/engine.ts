@@ -999,7 +999,19 @@ export class SimEngine {
   }
   addAgent(input: { name: string; role: string; personality: Agent['personality']; locationId: string; energy: number; mood: number }) {
     const loc = this.locById(input.locationId)
-    const role = canonicalRole(input.role)
+    // Case is matched against the roles already in the city, not
+    // just the seed table: canonicalRole case-matches seed roles
+    // ('chef' stores 'Chef'), but an unknown role kept its typed
+    // case, so a 'Wizard', a 'wizard' and a 'WIZARD' were three
+    // entries for one occupation in the role filter — picking any
+    // one showed only that agent — and each spelling hashed to a
+    // different sprite palette, measured in an engine probe. The
+    // spacing collapse already made 'Café  Owner' and 'Café Owner'
+    // one filter entry for unknown roles; case was the same hole.
+    // The first spelling in the city wins, like the seed table's
+    // workplaces, so a genuinely new role keeps its typed spelling.
+    const canonical = canonicalRole(input.role)
+    const role = this.agents.find(a => a.role.toLowerCase() === canonical.toLowerCase())?.role ?? canonical
     // The name collapses internal spacing like the role does: the
     // form trims its ends and the duplicate check matches its case,
     // but a 'Mary  Jane' (double space, or a tab from pasted text)
@@ -1239,6 +1251,7 @@ export class SimEngine {
     if (typeof s.seed === 'number' && (!Number.isFinite(s.seed) || s.seed < 0)) throw new Error('Saved world has malformed counters')
     const seenIds = new Set<string>()
     const seenNames = new Set<string>()
+    const seenRoles = new Map<string, string>()
     for (const a of s.agents) {
       // Identity strings must be usable, not just strings. Live ids
       // are generated (`agent-<i>-<name>` seeds, nid() for added
@@ -1317,6 +1330,17 @@ export class SimEngine {
       if (seenNames.has(nameKey)) throw new Error('Saved world has a duplicate agent name')
       seenNames.add(nameKey)
       a.role = canonicalRole(a.role)
+      // Case variants of one unknown role merge to the first
+      // spelling in the save, the way addAgent now reuses the
+      // spelling already in the city: a save written before that
+      // fix holds a 'Wizard' and a 'wizard' as two role-filter
+      // entries for one occupation, each filtering to one agent.
+      // The join-event check below compares case-insensitively, so
+      // the merged agent's genuine join — naming its typed case —
+      // survives and is re-derived with the merged spelling. A
+      // real save is never touched: its roles already agree.
+      const roleKey = a.role.toLowerCase()
+      a.role = seenRoles.get(roleKey) ?? (seenRoles.set(roleKey, a.role), a.role)
       // The workplace gets the same agreement check the target's
       // location gets below, against the role instead of the saved
       // field: live operation only ever assigns a workplace from the
@@ -1672,12 +1696,15 @@ export class SimEngine {
     const messageOk = (e: any) => {
       const a = agentById.get(e.agentId); const loc = LOCATIONS.find(l => l.id === e.locationId)
       if (!a || !loc) return false
-      // Whitespace-collapsed, not verbatim: a save from before
-      // canonicalRole collapsed internal spacing holds a join naming
-      // 'Bus  Driver' while the restored role reads 'Bus Driver', and
-      // dropping that genuine row as forged would lose the join. The
-      // surviving row's message is re-derived verbatim below.
-      if (e.category === 'SYSTEM') return collapseWs(e.message) === collapseWs(`${a.name} joined Smallville as ${a.role}.`)
+      // Whitespace-collapsed and case-folded, not verbatim: a save
+      // from before canonicalRole collapsed internal spacing holds
+      // a join naming 'Bus  Driver' while the restored role reads
+      // 'Bus Driver', and one from before case variants merged
+      // holds a join naming 'wizard' while the restored role reads
+      // 'Wizard' — dropping either genuine row as forged would
+      // lose the join. The surviving row's message is re-derived
+      // verbatim below.
+      if (e.category === 'SYSTEM') return collapseWs(e.message).toLowerCase() === collapseWs(`${a.name} joined Smallville as ${a.role}.`).toLowerCase()
       if (e.category === 'SOCIAL') {
         const pre = `${a.name} and `, suf = ` talked at ${loc.name} about their day.`
         if (!e.message.startsWith(pre) || !e.message.endsWith(suf)) return false
