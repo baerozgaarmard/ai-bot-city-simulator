@@ -191,12 +191,18 @@ for (const [, role, , , , , , work] of SEED_AGENTS) { const list = WORKPLACES_BY
 // WORKPLACE_BY_ROLE lookup and silently fell back to the office — the
 // same silent-fallback failure the blank-role fix guarded against —
 // and got a hashed fallback sprite instead of the role's palette.
-// The canonical seed spelling is what gets stored, so the registry,
-// role filter and sprite all agree; a genuinely unknown role keeps
-// the typed spelling and the office fallback.
+// Internal spacing is collapsed the same way: 'Bus  Driver' (a double
+// space, or a tab from pasted text) missed the lookup just as surely,
+// worked at the office, and sat in the role filter as a second,
+// identical-looking 'Bus Driver' beside Ian's. The canonical seed
+// spelling is what gets stored, so the registry, role filter and
+// sprite all agree; a genuinely unknown role keeps the typed spelling
+// (spacing collapsed, so its filter entry is one) and the office
+// fallback.
 const ROLE_BY_LOWER: Record<string, string> = Object.create(null)
 for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCase()] = role
-const canonicalRole = (role: string) => ROLE_BY_LOWER[role.trim().toLowerCase()] ?? role.trim()
+const collapseWs = (s: string) => s.trim().replace(/\s+/g, ' ')
+const canonicalRole = (role: string) => { const collapsed = collapseWs(role); return ROLE_BY_LOWER[collapsed.toLowerCase()] ?? collapsed }
 
 let uid = 0
 const nid = (p: string) => `${p}-${++uid}-${Date.now().toString(36)}`
@@ -1659,7 +1665,12 @@ export class SimEngine {
     const messageOk = (e: any) => {
       const a = agentById.get(e.agentId); const loc = LOCATIONS.find(l => l.id === e.locationId)
       if (!a || !loc) return false
-      if (e.category === 'SYSTEM') return e.message === `${a.name} joined Smallville as ${a.role}.`
+      // Whitespace-collapsed, not verbatim: a save from before
+      // canonicalRole collapsed internal spacing holds a join naming
+      // 'Bus  Driver' while the restored role reads 'Bus Driver', and
+      // dropping that genuine row as forged would lose the join. The
+      // surviving row's message is re-derived verbatim below.
+      if (e.category === 'SYSTEM') return collapseWs(e.message) === collapseWs(`${a.name} joined Smallville as ${a.role}.`)
       if (e.category === 'SOCIAL') {
         const pre = `${a.name} and `, suf = ` talked at ${loc.name} about their day.`
         if (!e.message.startsWith(pre) || !e.message.endsWith(suf)) return false
@@ -1944,7 +1955,7 @@ export class SimEngine {
       for (const id of participants) lastRow.set(id, ev)
     }
     const survivingEvents = categoryEvents.filter((ev: any) => keptSequence.has(ev.id))
-      .map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; return ev })
+      .map((ev: any) => { ev.time = timeForTick(ev.tick); ev.agentName = ev.agentId ? nameById.get(ev.agentId) : 'System'; if (ev.category === 'SYSTEM') ev.message = `${ev.agentName} joined Smallville as ${agentById.get(ev.agentId)!.role}.`; return ev })
     // Existence of the source event is not the whole link either.
     // tryPair is the only memory writer, and it writes each memory
     // in the same call that logs its SOCIAL event: the memory's
