@@ -25,7 +25,18 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // nothing at all, measured in a browser probe at 1400x900. Splitting
 // the query into terms also makes a spaces-only search match
 // everything, like an empty one, instead of nothing.
-export const matchesSearch = (haystack: string, query: string) => query.toLowerCase().split(/\s+/).filter(Boolean).every(term => haystack.toLowerCase().includes(term))
+// Both sides also fold accents, not just case: Add Agent takes
+// free-text name/occupation, so an agent added as "José Probe" /
+// "Café Owner" could only be found by typing the accent exactly —
+// searching "jose" or "cafe" returned "No agents match" and the
+// console hid his join event the same way, measured in a browser
+// probe. NFD plus stripping the Latin combining-marks block
+// (U+0300–U+036F) makes accented and unaccented spellings match
+// either way round, while marks outside that block (Devanagari
+// vowel signs, say) survive, so names differing only by one of
+// those stay distinct.
+const foldSearch = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+export const matchesSearch = (haystack: string, query: string) => foldSearch(query).split(/\s+/).filter(Boolean).every(term => foldSearch(haystack).includes(term))
 
 export default function App() {
   const ui = useUI(); const [showAdd, setShowAdd] = useState(false)
