@@ -294,7 +294,13 @@ export default function App() {
     // this custom alert with a browser bubble).
     const fail = (field: 'name' | 'role', message: string) => { setErrorField(field); setFormError(message); document.getElementById(`add-agent-${field}`)?.focus() }
     if (!form.name.trim()) { fail('name', 'Name is required.'); return }
-    if (agents.some(a => a.name.toLowerCase() === form.name.trim().toLowerCase())) { fail('name', 'An agent with that name already exists.'); return }
+    // Compared whitespace-collapsed on both sides, like addAgent
+    // stores the name: a typed 'Mary  Jane' beside an existing
+    // 'Mary Jane' (or the reverse, for a double-spaced agent loaded
+    // from a pre-fix save) is the same name and must be rejected,
+    // not stored as an identical-looking twin.
+    const nameKey = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase()
+    if (agents.some(a => nameKey(a.name) === nameKey(form.name))) { fail('name', 'An agent with that name already exists.'); return }
     // Role is required and trimmed, like the name: addAgent looks the
     // role up verbatim in WORKPLACE_BY_ROLE and the sprite palette, so
     // a blank role created an agent with no occupation that silently

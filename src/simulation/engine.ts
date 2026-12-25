@@ -1000,6 +1000,13 @@ export class SimEngine {
   addAgent(input: { name: string; role: string; personality: Agent['personality']; locationId: string; energy: number; mood: number }) {
     const loc = this.locById(input.locationId)
     const role = canonicalRole(input.role)
+    // The name collapses internal spacing like the role does: the
+    // form trims its ends and the duplicate check matches its case,
+    // but a 'Mary  Jane' (double space, or a tab from pasted text)
+    // was stored verbatim and passed that check beside an existing
+    // 'Mary Jane' — two agents whose registry rows, city labels and
+    // join events read identically, measured in a browser probe.
+    const name = collapseWs(input.name)
     // The neutral Idle display is goal 'Settle in' with intention
     // 'Find a routine' — the pairing seedAgents, complete(),
     // resetAgent() and restore()'s display repair all write for a
@@ -1008,7 +1015,7 @@ export class SimEngine {
     // "Goal: Settle in · Intention: Settle in" for every newly added
     // agent until its first decision tick — indefinitely when the
     // user adds an agent while the sim is paused and inspects it.
-    const a: Agent = { id: nid('agent'), name: input.name, role, color: pick(this.rng, COLORS), personality: input.personality, pos: { ...loc.entrance }, dest: null, path: [], state: 'Idle', activity: 'Arriving', goal: 'Settle in', intention: 'Find a routine', thought: 'New in Smallville.', energy: input.energy, hunger: 20, mood: input.mood, sociability: input.personality.sociability, confidence: 60, home: 'residential', workplace: WORKPLACE_BY_ROLE[role] ?? 'office', paused: false, activityUntil: 0, cooldownUntil: 0, relationships: {}, recentActions: [] }
+    const a: Agent = { id: nid('agent'), name, role, color: pick(this.rng, COLORS), personality: input.personality, pos: { ...loc.entrance }, dest: null, path: [], state: 'Idle', activity: 'Arriving', goal: 'Settle in', intention: 'Find a routine', thought: 'New in Smallville.', energy: input.energy, hunger: 20, mood: input.mood, sociability: input.personality.sociability, confidence: 60, home: 'residential', workplace: WORKPLACE_BY_ROLE[role] ?? 'office', paused: false, activityUntil: 0, cooldownUntil: 0, relationships: {}, recentActions: [] }
     this.lastSocial.set(a.id, this.simMinutes)
     this.lastShop.set(a.id, this.simMinutes)
     this.lastCommute.set(a.id, this.simMinutes)
