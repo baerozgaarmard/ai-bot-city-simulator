@@ -44,8 +44,11 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // the box finds the plain row. Curly apostrophes (U+2018/U+2019,
 // what autocorrect pastes in) fold to the straight one a keyboard
 // types, so "o'brien" finds an 'O\u2019Brien' row and vice versa.
+// Invisible format characters pasted text carries (zero-width space,
+// soft hyphen, word joiner, bidi controls) strip on both sides, so a
+// pasted 'zed\u200b' still finds Zed's row.
 const SEARCH_FOLD: Record<string, string> = { æ: 'ae', œ: 'oe', ß: 'ss', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' }
-const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").toLowerCase().replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
+const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u00ad\u034f\u061c\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '').toLowerCase().replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
 export const matchesSearch = (haystack: string, query: string) => foldSearch(query).split(/\s+/).filter(Boolean).every(term => foldSearch(haystack).includes(term))
 
 export default function App() {
@@ -303,7 +306,13 @@ export default function App() {
     // carry aria-required (not native required, which would pre-empt
     // this custom alert with a browser bubble).
     const fail = (field: 'name' | 'role', message: string) => { setErrorField(field); setFormError(message); document.getElementById(`add-agent-${field}`)?.focus() }
-    if (!form.name.trim()) { fail('name', 'Name is required.'); return }
+    // Invisible format characters (zero-width space, soft hyphen,
+    // word joiner, bidi controls) strip before the required and
+    // duplicate checks, like addAgent strips them when storing: a
+    // name of only U+200B passed trim() and created a blank agent,
+    // and 'Alice\u200b' passed the duplicate check beside Alice.
+    const stripInvisible = (s: string) => s.replace(/[\u00ad\u034f\u061c\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '')
+    if (!stripInvisible(form.name).trim()) { fail('name', 'Name is required.'); return }
     // Compared whitespace-collapsed and NFKC-normalized on both
     // sides, like addAgent stores the name: a typed 'Mary  Jane'
     // beside an existing 'Mary Jane' (or the reverse, for a
@@ -312,14 +321,14 @@ export default function App() {
     // fullwidth 'Ａｌｉｃｅ' beside Alice, and a curly-apostrophe
     // 'O\u2019Brien' beside "O'Brien", are the same name and must be
     // rejected, not stored as an identical-looking twin.
-    const nameKey = (s: string) => s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").trim().replace(/\s+/g, ' ').toLowerCase()
+    const nameKey = (s: string) => stripInvisible(s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'")).trim().replace(/\s+/g, ' ').toLowerCase()
     if (agents.some(a => nameKey(a.name) === nameKey(form.name))) { fail('name', 'An agent with that name already exists.'); return }
     // Role is required and trimmed, like the name: addAgent looks the
     // role up verbatim in WORKPLACE_BY_ROLE and the sprite palette, so
     // a blank role created an agent with no occupation that silently
     // worked at the office, and a padded 'Chef ' did the same instead
     // of working at the restaurant.
-    if (!form.role.trim()) { fail('role', 'Role is required.'); return }
+    if (!stripInvisible(form.role).trim()) { fail('role', 'Role is required.'); return }
     const created = engine.addAgent({ name: form.name.trim(), role: form.role.trim(), personality: { sociability: form.sociability, energyNeed: 60, curiosity: 60, routine: 50 }, locationId: form.locationId, energy: form.energy, mood: form.mood })
     // The new agent must be visible: submitAdd used to close the dialog
     // and leave the registry search/role/state filters and the selection
