@@ -41,9 +41,11 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // NFKD (not NFD) also folds compatibility forms — fullwidth letters
 // and ligatures from pasted text — so 'chef' finds a 'Ｃｈｅｆ' row
 // and 'office' an 'Oﬃce Worker' one, and either spelling typed in
-// the box finds the plain row.
+// the box finds the plain row. Curly apostrophes (U+2018/U+2019,
+// what autocorrect pastes in) fold to the straight one a keyboard
+// types, so "o'brien" finds an 'O\u2019Brien' row and vice versa.
 const SEARCH_FOLD: Record<string, string> = { æ: 'ae', œ: 'oe', ß: 'ss', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' }
-const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
+const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").toLowerCase().replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
 export const matchesSearch = (haystack: string, query: string) => foldSearch(query).split(/\s+/).filter(Boolean).every(term => foldSearch(haystack).includes(term))
 
 export default function App() {
@@ -307,10 +309,10 @@ export default function App() {
     // beside an existing 'Mary Jane' (or the reverse, for a
     // double-spaced agent loaded from a pre-fix save), a
     // decomposed 'Jose\u0301' beside a composed 'José', and a
-    // fullwidth 'Ａｌｉｃｅ' beside Alice, are the same
-    // name and must be rejected, not stored as an identical-looking
-    // twin.
-    const nameKey = (s: string) => s.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
+    // fullwidth 'Ａｌｉｃｅ' beside Alice, and a curly-apostrophe
+    // 'O\u2019Brien' beside "O'Brien", are the same name and must be
+    // rejected, not stored as an identical-looking twin.
+    const nameKey = (s: string) => s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").trim().replace(/\s+/g, ' ').toLowerCase()
     if (agents.some(a => nameKey(a.name) === nameKey(form.name))) { fail('name', 'An agent with that name already exists.'); return }
     // Role is required and trimmed, like the name: addAgent looks the
     // role up verbatim in WORKPLACE_BY_ROLE and the sprite palette, so

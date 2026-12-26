@@ -211,8 +211,13 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // ('Oﬃce Worker', from a PDF), which NFC left verbatim, so the
 // fullwidth Chef missed the seed lookup and worked at the office
 // and the ligature role split the filter; NFKC folds those to the
-// plain spelling and still composes accents.
-const collapseWs = (s: string) => s.normalize('NFKC').trim().replace(/\s+/g, ' ')
+// plain spelling and still composes accents. The curly apostrophe
+// word processors and phone autocorrect substitute (U+2018/U+2019)
+// is the same hole again — NFKC leaves it, so a pasted 'O\u2019Brien'
+// passed the duplicate check beside "O'Brien" and a
+// 'Children\u2019s Teacher' split the role filter and palette — so
+// it folds to the straight apostrophe a keyboard types.
+const collapseWs = (s: string) => s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").trim().replace(/\s+/g, ' ')
 const canonicalRole = (role: string) => { const collapsed = collapseWs(role); return ROLE_BY_LOWER[collapsed.toLowerCase()] ?? collapsed }
 
 let uid = 0
@@ -1322,7 +1327,7 @@ export class SimEngine {
       // as a separate ' chef ' entry in the role filter. A real
       // save is never touched: its names and roles are already in
       // this form.
-      a.name = a.name.trim().normalize('NFKC')
+      a.name = a.name.trim().normalize('NFKC').replace(/[\u2018\u2019]/g, "'")
       // Names are unique in live operation too: the seed table's 24
       // names are distinct and the Add Agent form rejects a name an
       // existing agent already has (compared trimmed and
@@ -1706,11 +1711,11 @@ export class SimEngine {
     const goalsAtLocation = (locId: string, workplace: string) => Object.entries(GOAL_FOR_TARGET_STATE).filter(([state]) => state === 'Working' ? locId === workplace : LOCATIONS_FOR_TARGET_STATE[state].includes(locId)).map(([, goal]) => goal.toLowerCase())
     const messageOk = (e: any) => {
       // A pre-fix save's messages name the decomposed (or fullwidth /
-      // ligature) spelling while the restored name/role above are
-      // NFKC; normalize the message
+      // ligature / curly-apostrophe) spelling while the restored
+      // name/role above are folded; normalize the message
       // once here so every template check and name slice below sees
       // the same form instead of dropping genuine history as forged.
-      e.message = e.message.normalize('NFKC')
+      e.message = e.message.normalize('NFKC').replace(/[\u2018\u2019]/g, "'")
       const a = agentById.get(e.agentId); const loc = LOCATIONS.find(l => l.id === e.locationId)
       if (!a || !loc) return false
       // Whitespace-collapsed and case-folded, not verbatim: a save
