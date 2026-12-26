@@ -34,8 +34,12 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // (U+0300–U+036F) makes accented and unaccented spellings match
 // either way round, while marks outside that block (Devanagari
 // vowel signs, say) survive, so names differing only by one of
-// those stay distinct.
-const foldSearch = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+// those stay distinct. Letters NFD cannot decompose (ø, ł, æ, œ, ß,
+// đ, ð, þ, ı) map to their plain spellings too: 'Søren' and 'Łukasz'
+// otherwise needed the exact letter typed, so 'soren'/'lukasz' on a
+// plain keyboard returned the no-match message over the visible row.
+const SEARCH_FOLD: Record<string, string> = { æ: 'ae', œ: 'oe', ß: 'ss', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' }
+const foldSearch = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
 export const matchesSearch = (haystack: string, query: string) => foldSearch(query).split(/\s+/).filter(Boolean).every(term => foldSearch(haystack).includes(term))
 
 export default function App() {
