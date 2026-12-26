@@ -201,12 +201,18 @@ for (const [, role, , , , , , work] of SEED_AGENTS) { const list = WORKPLACES_BY
 // fallback.
 const ROLE_BY_LOWER: Record<string, string> = Object.create(null)
 for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCase()] = role
-// NFC too: 'José' with a composed é and 'Jose' + combining acute
+// NFKC too: 'José' with a composed é and 'Jose' + combining acute
 // render identically but compared unequal, so the decomposed
 // spelling passed the duplicate-name check beside its twin and a
 // decomposed 'Café Owner' split the role filter and sprite palette
-// the same way case and spacing once did.
-const collapseWs = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ')
+// the same way case and spacing once did. Compatibility forms are
+// the same hole one step wider — pasted text carries fullwidth
+// letters ('Ｃｈｅｆ', from a CJK keyboard) and ligatures
+// ('Oﬃce Worker', from a PDF), which NFC left verbatim, so the
+// fullwidth Chef missed the seed lookup and worked at the office
+// and the ligature role split the filter; NFKC folds those to the
+// plain spelling and still composes accents.
+const collapseWs = (s: string) => s.normalize('NFKC').trim().replace(/\s+/g, ' ')
 const canonicalRole = (role: string) => { const collapsed = collapseWs(role); return ROLE_BY_LOWER[collapsed.toLowerCase()] ?? collapsed }
 
 let uid = 0
@@ -1316,7 +1322,7 @@ export class SimEngine {
       // as a separate ' chef ' entry in the role filter. A real
       // save is never touched: its names and roles are already in
       // this form.
-      a.name = a.name.trim().normalize('NFC')
+      a.name = a.name.trim().normalize('NFKC')
       // Names are unique in live operation too: the seed table's 24
       // names are distinct and the Add Agent form rejects a name an
       // existing agent already has (compared trimmed and
@@ -1699,11 +1705,12 @@ export class SimEngine {
     const agentById = new Map(this.agents.map(a => [a.id, a]))
     const goalsAtLocation = (locId: string, workplace: string) => Object.entries(GOAL_FOR_TARGET_STATE).filter(([state]) => state === 'Working' ? locId === workplace : LOCATIONS_FOR_TARGET_STATE[state].includes(locId)).map(([, goal]) => goal.toLowerCase())
     const messageOk = (e: any) => {
-      // A pre-fix save's messages name the decomposed spelling while
-      // the restored name/role above are NFC; normalize the message
+      // A pre-fix save's messages name the decomposed (or fullwidth /
+      // ligature) spelling while the restored name/role above are
+      // NFKC; normalize the message
       // once here so every template check and name slice below sees
       // the same form instead of dropping genuine history as forged.
-      e.message = e.message.normalize('NFC')
+      e.message = e.message.normalize('NFKC')
       const a = agentById.get(e.agentId); const loc = LOCATIONS.find(l => l.id === e.locationId)
       if (!a || !loc) return false
       // Whitespace-collapsed and case-folded, not verbatim: a save

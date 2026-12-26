@@ -30,7 +30,7 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // "Café Owner" could only be found by typing the accent exactly —
 // searching "jose" or "cafe" returned "No agents match" and the
 // console hid his join event the same way, measured in a browser
-// probe. NFD plus stripping the Latin combining-marks block
+// probe. NFKD plus stripping the Latin combining-marks block
 // (U+0300–U+036F) makes accented and unaccented spellings match
 // either way round, while marks outside that block (Devanagari
 // vowel signs, say) survive, so names differing only by one of
@@ -38,8 +38,12 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // đ, ð, þ, ı) map to their plain spellings too: 'Søren' and 'Łukasz'
 // otherwise needed the exact letter typed, so 'soren'/'lukasz' on a
 // plain keyboard returned the no-match message over the visible row.
+// NFKD (not NFD) also folds compatibility forms — fullwidth letters
+// and ligatures from pasted text — so 'chef' finds a 'Ｃｈｅｆ' row
+// and 'office' an 'Oﬃce Worker' one, and either spelling typed in
+// the box finds the plain row.
 const SEARCH_FOLD: Record<string, string> = { æ: 'ae', œ: 'oe', ß: 'ss', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' }
-const foldSearch = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
+const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
 export const matchesSearch = (haystack: string, query: string) => foldSearch(query).split(/\s+/).filter(Boolean).every(term => foldSearch(haystack).includes(term))
 
 export default function App() {
@@ -298,14 +302,15 @@ export default function App() {
     // this custom alert with a browser bubble).
     const fail = (field: 'name' | 'role', message: string) => { setErrorField(field); setFormError(message); document.getElementById(`add-agent-${field}`)?.focus() }
     if (!form.name.trim()) { fail('name', 'Name is required.'); return }
-    // Compared whitespace-collapsed and NFC-normalized on both
+    // Compared whitespace-collapsed and NFKC-normalized on both
     // sides, like addAgent stores the name: a typed 'Mary  Jane'
     // beside an existing 'Mary Jane' (or the reverse, for a
-    // double-spaced agent loaded from a pre-fix save), and a
-    // decomposed 'Jose\u0301' beside a composed 'José', are the same
+    // double-spaced agent loaded from a pre-fix save), a
+    // decomposed 'Jose\u0301' beside a composed 'José', and a
+    // fullwidth 'Ａｌｉｃｅ' beside Alice, are the same
     // name and must be rejected, not stored as an identical-looking
     // twin.
-    const nameKey = (s: string) => s.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+    const nameKey = (s: string) => s.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
     if (agents.some(a => nameKey(a.name) === nameKey(form.name))) { fail('name', 'An agent with that name already exists.'); return }
     // Role is required and trimmed, like the name: addAgent looks the
     // role up verbatim in WORKPLACE_BY_ROLE and the sprite palette, so

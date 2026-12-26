@@ -10,8 +10,8 @@ import { paletteFor } from '../city/sprites'
 // beside its composed twin, and a decomposed 'Café Owner' sat in the
 // role filter as a second, identical-looking entry hashing to a
 // different sprite palette, measured in an engine probe. Names and
-// roles now store NFC, the duplicate check compares NFC on both
-// sides, and restore NFC-normalizes a pre-fix save's name, role and
+// roles now store NFKC, the duplicate check compares NFKC on both
+// sides, and restore NFKC-normalizes a pre-fix save's name, role and
 // event messages so its genuine join survives instead of dropping
 // as forged, while a composed/decomposed twin pair in one save is
 // rejected as the duplicate it is.
@@ -31,17 +31,17 @@ describe('add agent unicode normalization', () => {
       .toEqual(['José Second joined Smallville as Café Owner.'])
   })
 
-  it('the duplicate check compares NFC-normalized names', async () => {
+  it('the duplicate check compares NFKC-normalized names', async () => {
     // App.tsx cannot be rendered in node, so pin the submitAdd source
     // the way the other dialog tests do.
     const fs = await import('node:fs'); const path = await import('node:path')
     const app = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
     const submit = app.slice(app.indexOf('const submitAdd'), app.indexOf('const doSave'))
-    expect(submit).toMatch(/normalize\('NFC'\)/)
+    expect(submit).toMatch(/normalize\('NFKC'\)/)
     expect(submit).toMatch(/fail\('name', 'An agent with that name already exists\.'\)/)
   })
 
-  it('a pre-fix save loads NFC with its join kept, and a twin pair is rejected', () => {
+  it('a pre-fix save loads composed with its join kept, and a twin pair is rejected', () => {
     const e = new SimEngine(42)
     const a = mk(e, 'José Probe', 'Café Owner')
     const snap = JSON.parse(JSON.stringify(e.snapshot()))
