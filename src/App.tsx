@@ -46,9 +46,12 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // types, so "o'brien" finds an 'O\u2019Brien' row and vice versa.
 // Invisible format characters pasted text carries (zero-width space,
 // soft hyphen, word joiner, bidi controls) strip on both sides, so a
-// pasted 'zed\u200b' still finds Zed's row.
+// pasted 'zed\u200b' still finds Zed's row. Hyphen variants pasted text
+// carries (U+2010/U+2011, Word's non-breaking hyphen) fold to the
+// ASCII hyphen, so 'anne-marie' finds an 'Anne\u2011Marie' row and a
+// pasted non-breaking hyphen finds the plain row.
 const SEARCH_FOLD: Record<string, string> = { æ: 'ae', œ: 'oe', ß: 'ss', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' }
-const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u00ad\u034f\u061c\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '').toLowerCase().replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
+const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u2010\u2011]/g, '-').replace(/[\u00ad\u034f\u061c\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '').toLowerCase().replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
 export const matchesSearch = (haystack: string, query: string) => foldSearch(query).split(/\s+/).filter(Boolean).every(term => foldSearch(haystack).includes(term))
 
 export default function App() {
@@ -318,10 +321,11 @@ export default function App() {
     // beside an existing 'Mary Jane' (or the reverse, for a
     // double-spaced agent loaded from a pre-fix save), a
     // decomposed 'Jose\u0301' beside a composed 'José', and a
-    // fullwidth 'Ａｌｉｃｅ' beside Alice, and a curly-apostrophe
-    // 'O\u2019Brien' beside "O'Brien", are the same name and must be
-    // rejected, not stored as an identical-looking twin.
-    const nameKey = (s: string) => stripInvisible(s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'")).trim().replace(/\s+/g, ' ').toLowerCase()
+    // fullwidth 'Ａｌｉｃｅ' beside Alice, a curly-apostrophe
+    // 'O\u2019Brien' beside "O'Brien", and a non-breaking-hyphen
+    // 'Anne\u2011Marie' beside 'Anne-Marie', are the same name and must
+    // be rejected, not stored as an identical-looking twin.
+    const nameKey = (s: string) => stripInvisible(s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u2010\u2011]/g, '-')).trim().replace(/\s+/g, ' ').toLowerCase()
     if (agents.some(a => nameKey(a.name) === nameKey(form.name))) { fail('name', 'An agent with that name already exists.'); return }
     // Role is required and trimmed, like the name: addAgent looks the
     // role up verbatim in WORKPLACE_BY_ROLE and the sprite palette, so

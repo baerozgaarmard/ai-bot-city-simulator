@@ -224,8 +224,14 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // 'Alice\u200b' passed the duplicate check beside Alice, and
 // 'Ch\u00adef' missed the seed lookup and split the filter — so they
 // strip. ZWNJ/ZWJ stay: Indic and Persian names and emoji need them.
+// The hyphen variants pasted text carries (U+2010, and U+2011, Word's
+// non-breaking hyphen) are the curly apostrophe's twin — NFKC leaves
+// both, so a pasted 'Anne\u2011Marie' passed the duplicate check beside
+// 'Anne-Marie' and a 'Dog\u2010Walker' split the role filter and palette
+// beside 'Dog-Walker' — so they fold to the ASCII hyphen a keyboard
+// types. En/em dashes stay: they are punctuation, not hyphens.
 const INVISIBLE = /[\u00ad\u034f\u061c\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g
-const collapseWs = (s: string) => s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(INVISIBLE, '').trim().replace(/\s+/g, ' ')
+const collapseWs = (s: string) => s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u2010\u2011]/g, '-').replace(INVISIBLE, '').trim().replace(/\s+/g, ' ')
 const canonicalRole = (role: string) => { const collapsed = collapseWs(role); return ROLE_BY_LOWER[collapsed.toLowerCase()] ?? collapsed }
 
 let uid = 0
@@ -1335,7 +1341,7 @@ export class SimEngine {
       // as a separate ' chef ' entry in the role filter. A real
       // save is never touched: its names and roles are already in
       // this form.
-      a.name = a.name.trim().normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(INVISIBLE, '')
+      a.name = a.name.trim().normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u2010\u2011]/g, '-').replace(INVISIBLE, '')
       // A name/role of only invisible characters passes the trim
       // check above but is blank once stripped, like the blank the
       // form rejects; reject it instead of loading a blank agent.
@@ -1724,12 +1730,12 @@ export class SimEngine {
     const goalsAtLocation = (locId: string, workplace: string) => Object.entries(GOAL_FOR_TARGET_STATE).filter(([state]) => state === 'Working' ? locId === workplace : LOCATIONS_FOR_TARGET_STATE[state].includes(locId)).map(([, goal]) => goal.toLowerCase())
     const messageOk = (e: any) => {
       // A pre-fix save's messages name the decomposed (or fullwidth /
-      // ligature / curly-apostrophe / invisible-character) spelling
-      // while the restored name/role above are folded; normalize the
-      // message once here so every template check and name slice
-      // below sees the same form instead of dropping genuine history
-      // as forged.
-      e.message = e.message.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(INVISIBLE, '')
+      // ligature / curly-apostrophe / invisible-character /
+      // hyphen-variant) spelling while the restored name/role above
+      // are folded; normalize the message once here so every template
+      // check and name slice below sees the same form instead of
+      // dropping genuine history as forged.
+      e.message = e.message.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u2010\u2011]/g, '-').replace(INVISIBLE, '')
       const a = agentById.get(e.agentId); const loc = LOCATIONS.find(l => l.id === e.locationId)
       if (!a || !loc) return false
       // Whitespace-collapsed and case-folded, not verbatim: a save
