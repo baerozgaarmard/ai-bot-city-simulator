@@ -46,7 +46,7 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // types, so "o'brien" finds an 'O\u2019Brien' row and vice versa.
 // Invisible format characters pasted text carries (zero-width space,
 // soft hyphen, word joiner, bidi controls and marks, invisible math
-// operators) strip on both sides, so a pasted 'zed\u200b' still
+// operators, variation selectors) strip on both sides, so a pasted 'zed\u200b' still
 // finds Zed's row. Hyphen variants pasted text
 // carries (U+2010/U+2011, Word's non-breaking hyphen) fold to the
 // ASCII hyphen, so 'anne-marie' finds an 'Anne\u2011Marie' row and a
@@ -57,7 +57,7 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // σ; toLowerCase does not), so 'νικοσ' — what a Greek keyboard's
 // sigma key types — finds a 'Νίκος' row.
 const SEARCH_FOLD: Record<string, string> = { æ: 'ae', œ: 'oe', ß: 'ss', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' }
-const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/[\u00ad\u034f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/g, '').toLowerCase().replace(/ς/g, 'σ').replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
+const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/[\u00ad\u034f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufe00-\ufe0f\ufeff]/g, '').toLowerCase().replace(/ς/g, 'σ').replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
 export const matchesSearch = (haystack: string, query: string) => foldSearch(query).split(/\s+/).filter(Boolean).every(term => foldSearch(haystack).includes(term))
 
 export default function App() {
@@ -317,11 +317,11 @@ export default function App() {
     const fail = (field: 'name' | 'role', message: string) => { setErrorField(field); setFormError(message); document.getElementById(`add-agent-${field}`)?.focus() }
     // Invisible format characters (zero-width space, soft hyphen,
     // word joiner, bidi controls and marks, invisible math
-    // operators) strip before the required and
+    // operators, variation selectors) strip before the required and
     // duplicate checks, like addAgent strips them when storing: a
     // name of only U+200B passed trim() and created a blank agent,
     // and 'Alice\u200b' passed the duplicate check beside Alice.
-    const stripInvisible = (s: string) => s.replace(/[\u00ad\u034f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/g, '')
+    const stripInvisible = (s: string) => s.replace(/[\u00ad\u034f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufe00-\ufe0f\ufeff]/g, '')
     if (!stripInvisible(form.name).trim()) { fail('name', 'Name is required.'); return }
     // Compared whitespace-collapsed and NFKC-normalized on both
     // sides, like addAgent stores the name: a typed 'Mary  Jane'

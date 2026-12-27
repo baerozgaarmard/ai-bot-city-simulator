@@ -228,8 +228,10 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // (U+2061-2064) and the deprecated format controls (U+206A-206F)
 // were the same hole the embeddings left: a name of only U+200E
 // created a blank agent and 'Chef\u200f' split the filter — so
-// they strip too. ZWNJ/ZWJ stay: Indic and Persian names and emoji
-// need them.
+// they strip too. Variation selectors (U+FE00-U+FE0F, the U+FE0F
+// pasted emoji text carries) render as nothing on their own and
+// were the same hole again — so they strip too. ZWNJ/ZWJ stay:
+// Indic and Persian names and emoji need them.
 // The hyphen variants pasted text carries (U+2010, and U+2011, Word's
 // non-breaking hyphen) are the curly apostrophe's twin — NFKC leaves
 // both, so a pasted 'Anne\u2011Marie' passed the duplicate check beside
@@ -241,7 +243,7 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // 'James \u201cJim\u201d' passed the duplicate check beside 'James "Jim"'
 // and a 'Night \u201cOwl\u201d Guard' split the role filter and palette — so
 // they fold to the straight double quote a keyboard types.
-const INVISIBLE = /[\u00ad\u034f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]/g
+const INVISIBLE = /[\u00ad\u034f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufe00-\ufe0f\ufeff]/g
 // Case-insensitive comparison folds Greek final sigma too:
 // toLowerCase() keeps ς (U+03C2) distinct from σ (U+03C3) though both
 // are case variants of Σ and Unicode case folding maps ς to σ, so a
