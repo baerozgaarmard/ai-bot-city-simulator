@@ -241,9 +241,15 @@ const INVISIBLE = /[\u00ad\u034f\u061c\u200b\u202a-\u202e\u2060\u2066-\u2069\ufe
 // are case variants of Σ and Unicode case folding maps ς to σ, so a
 // σ-final spelling (what a Greek keyboard's sigma key types) passed
 // the duplicate check beside the ς-final name and split the role
-// filter the same way case once did. Storage keeps the typed
-// spelling — ς is the correct form — only comparisons fold.
-const caseKey = (s: string) => s.toLowerCase().replace(/ς/g, 'σ')
+// filter the same way case once did. German sharp s is the same
+// hole: full case folding maps ß to ss (SS is how ß is usually
+// uppercased), so 'STRASSE' — the uppercase of 'Straße' — passed the
+// duplicate check beside it and a 'STRASSENKEHRER' split the role
+// filter beside 'Straßenkehrer'; search already folded ß, the
+// comparisons did not. Capital ẞ lowercases to ß, so one replace
+// covers it. Storage keeps the typed spelling — ς and ß are the
+// correct forms — only comparisons fold.
+const caseKey = (s: string) => s.toLowerCase().replace(/ς/g, 'σ').replace(/ß/g, 'ss')
 const collapseWs = (s: string) => s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(INVISIBLE, '').trim().replace(/\s+/g, ' ')
 const canonicalRole = (role: string) => { const collapsed = collapseWs(role); return ROLE_BY_LOWER[collapsed.toLowerCase()] ?? collapsed }
 

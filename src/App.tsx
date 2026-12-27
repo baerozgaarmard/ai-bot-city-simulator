@@ -331,9 +331,10 @@ export default function App() {
     // 'Anne\u2011Marie' beside 'Anne-Marie', and a curly-quoted
     // 'James \u201cJim\u201d' beside 'James "Jim"', and a σ-final
     // 'Νίκοσ' beside 'Νίκος' (final sigma folds to medial, as in
-    // the search fold), are the same name and must
+    // the search fold), and 'STRASSE' beside 'Straße' (ß folds to
+    // ss, its usual uppercase), are the same name and must
     // be rejected, not stored as an identical-looking twin.
-    const nameKey = (s: string) => stripInvisible(s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-')).trim().replace(/\s+/g, ' ').toLowerCase().replace(/ς/g, 'σ')
+    const nameKey = (s: string) => stripInvisible(s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-')).trim().replace(/\s+/g, ' ').toLowerCase().replace(/ς/g, 'σ').replace(/ß/g, 'ss')
     if (agents.some(a => nameKey(a.name) === nameKey(form.name))) { fail('name', 'An agent with that name already exists.'); return }
     // Role is required and trimmed, like the name: addAgent looks the
     // role up verbatim in WORKPLACE_BY_ROLE and the sprite palette, so
