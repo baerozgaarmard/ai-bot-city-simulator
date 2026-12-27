@@ -52,8 +52,11 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // pasted non-breaking hyphen finds the plain row. Curly double
 // quotes (U+201C/U+201D, what autocorrect puts around a nickname)
 // fold the same way, so '"jim"' finds a 'James \u201cJim\u201d' row.
+// Greek final sigma folds to medial sigma (case folding maps ς to
+// σ; toLowerCase does not), so 'νικοσ' — what a Greek keyboard's
+// sigma key types — finds a 'Νίκος' row.
 const SEARCH_FOLD: Record<string, string> = { æ: 'ae', œ: 'oe', ß: 'ss', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' }
-const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/[\u00ad\u034f\u061c\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '').toLowerCase().replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
+const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/[\u00ad\u034f\u061c\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, '').toLowerCase().replace(/ς/g, 'σ').replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
 export const matchesSearch = (haystack: string, query: string) => foldSearch(query).split(/\s+/).filter(Boolean).every(term => foldSearch(haystack).includes(term))
 
 export default function App() {
@@ -326,9 +329,11 @@ export default function App() {
     // fullwidth 'Ａｌｉｃｅ' beside Alice, a curly-apostrophe
     // 'O\u2019Brien' beside "O'Brien", and a non-breaking-hyphen
     // 'Anne\u2011Marie' beside 'Anne-Marie', and a curly-quoted
-    // 'James \u201cJim\u201d' beside 'James "Jim"', are the same name and must
+    // 'James \u201cJim\u201d' beside 'James "Jim"', and a σ-final
+    // 'Νίκοσ' beside 'Νίκος' (final sigma folds to medial, as in
+    // the search fold), are the same name and must
     // be rejected, not stored as an identical-looking twin.
-    const nameKey = (s: string) => stripInvisible(s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-')).trim().replace(/\s+/g, ' ').toLowerCase()
+    const nameKey = (s: string) => stripInvisible(s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-')).trim().replace(/\s+/g, ' ').toLowerCase().replace(/ς/g, 'σ')
     if (agents.some(a => nameKey(a.name) === nameKey(form.name))) { fail('name', 'An agent with that name already exists.'); return }
     // Role is required and trimmed, like the name: addAgent looks the
     // role up verbatim in WORKPLACE_BY_ROLE and the sprite palette, so

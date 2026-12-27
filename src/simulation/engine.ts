@@ -236,6 +236,14 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // and a 'Night \u201cOwl\u201d Guard' split the role filter and palette — so
 // they fold to the straight double quote a keyboard types.
 const INVISIBLE = /[\u00ad\u034f\u061c\u200b\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g
+// Case-insensitive comparison folds Greek final sigma too:
+// toLowerCase() keeps ς (U+03C2) distinct from σ (U+03C3) though both
+// are case variants of Σ and Unicode case folding maps ς to σ, so a
+// σ-final spelling (what a Greek keyboard's sigma key types) passed
+// the duplicate check beside the ς-final name and split the role
+// filter the same way case once did. Storage keeps the typed
+// spelling — ς is the correct form — only comparisons fold.
+const caseKey = (s: string) => s.toLowerCase().replace(/ς/g, 'σ')
 const collapseWs = (s: string) => s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(INVISIBLE, '').trim().replace(/\s+/g, ' ')
 const canonicalRole = (role: string) => { const collapsed = collapseWs(role); return ROLE_BY_LOWER[collapsed.toLowerCase()] ?? collapsed }
 
@@ -1046,7 +1054,7 @@ export class SimEngine {
     // The first spelling in the city wins, like the seed table's
     // workplaces, so a genuinely new role keeps its typed spelling.
     const canonical = canonicalRole(input.role)
-    const role = this.agents.find(a => a.role.toLowerCase() === canonical.toLowerCase())?.role ?? canonical
+    const role = this.agents.find(a => caseKey(a.role) === caseKey(canonical))?.role ?? canonical
     // The name collapses internal spacing like the role does: the
     // form trims its ends and the duplicate check matches its case,
     // but a 'Mary  Jane' (double space, or a tab from pasted text)
@@ -1365,7 +1373,7 @@ export class SimEngine {
       // improved" recorded on Sam himself. Reject a duplicate name
       // like a duplicate id, before anything is mutated. A real
       // save is never touched: its names are already unique.
-      const nameKey = a.name.toLowerCase()
+      const nameKey = caseKey(a.name)
       if (seenNames.has(nameKey)) throw new Error('Saved world has a duplicate agent name')
       seenNames.add(nameKey)
       a.role = canonicalRole(a.role)
@@ -1379,7 +1387,7 @@ export class SimEngine {
       // the merged agent's genuine join — naming its typed case —
       // survives and is re-derived with the merged spelling. A
       // real save is never touched: its roles already agree.
-      const roleKey = a.role.toLowerCase()
+      const roleKey = caseKey(a.role)
       a.role = seenRoles.get(roleKey) ?? (seenRoles.set(roleKey, a.role), a.role)
       // The workplace gets the same agreement check the target's
       // location gets below, against the role instead of the saved
@@ -1752,7 +1760,7 @@ export class SimEngine {
       // 'Wizard' — dropping either genuine row as forged would
       // lose the join. The surviving row's message is re-derived
       // verbatim below.
-      if (e.category === 'SYSTEM') return collapseWs(e.message).toLowerCase() === collapseWs(`${a.name} joined Smallville as ${a.role}.`).toLowerCase()
+      if (e.category === 'SYSTEM') return caseKey(collapseWs(e.message)) === caseKey(collapseWs(`${a.name} joined Smallville as ${a.role}.`))
       if (e.category === 'SOCIAL') {
         const pre = `${a.name} and `, suf = ` talked at ${loc.name} about their day.`
         if (!e.message.startsWith(pre) || !e.message.endsWith(suf)) return false
