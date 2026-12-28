@@ -23,6 +23,6 @@ describe('agent name label click selects the agent', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'city', 'PhaserScene.ts'), 'utf8')
     expect(src).toMatch(/label\.setInteractive\(new Phaser\.Geom\.Rectangle\(0, 0, 1, 1\), \(_hitArea: Phaser\.Geom\.Rectangle, x: number, y: number\) => x >= 0 && y >= 0 && x <= label\.width && y <= label\.height\)/)
-    expect(src).toMatch(/label\.on\('pointerdown', \(\) => \{ this\.pendingSelect = a\.id \}\)/)
+    expect(src).toMatch(/label\.on\('pointerdown', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button === 0\) this\.pendingSelect = a\.id \}\)/)
   })
 })

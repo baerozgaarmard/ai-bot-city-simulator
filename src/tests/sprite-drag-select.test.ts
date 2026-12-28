@@ -22,15 +22,15 @@ describe('sprite drag select', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'city', 'PhaserScene.ts'), 'utf8')
     // The press records the candidate; it must not select by itself.
-    expect(src).toMatch(/sprite\.on\('pointerdown', \(\) => \{ this\.pendingSelect = a\.id \}\)/)
+    expect(src).toMatch(/sprite\.on\('pointerdown', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button === 0\) this\.pendingSelect = a\.id \}\)/)
     expect(src).not.toMatch(/sprite\.on\('pointerdown', \(\) => useUI\.getState\(\)\.select\(a\.id\)\)/)
     // Selection happens on pointerup, gated on no drag having
     // started and the agent still existing; endDrag clears the
     // candidate on every release path, off-canvas included.
     const drag = src.slice(src.indexOf('let dragging'), src.indexOf("this.scale.on('resize'"))
     expect(drag).toMatch(/const endDrag = \(\) => \{ dragging = false; downAt = null; last = null; this\.pendingSelect = null; this\.input\.setDefaultCursor\('grab'\) \}/)
-    expect(drag).toMatch(/this\.input\.on\('pointerup', \(\) => \{ if \(!dragging && this\.pendingSelect && engine\.agents\.some\(a => a\.id === this\.pendingSelect\)\) useUI\.getState\(\)\.select\(this\.pendingSelect\); endDrag\(\) \}\)/)
-    expect(drag).toMatch(/this\.input\.on\('pointerupoutside', endDrag\)/)
+    expect(drag).toMatch(/this\.input\.on\('pointerup', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button !== 0\) return; if \(!dragging && this\.pendingSelect && engine\.agents\.some\(a => a\.id === this\.pendingSelect\)\) useUI\.getState\(\)\.select\(this\.pendingSelect\); endDrag\(\) \}\)/)
+    expect(drag).toMatch(/this\.input\.on\('pointerupoutside', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button === 0\) endDrag\(\) \}\)/)
     // State machine, mirroring the handlers: press sets the
     // candidate, travel past the 4px threshold starts the drag,
     // release selects only a candidate no drag claimed.

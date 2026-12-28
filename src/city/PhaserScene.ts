@@ -342,7 +342,16 @@ export class PhaserScene extends Phaser.Scene {
     // pointer glued to it at every zoom level.
     const endDrag = () => { dragging = false; downAt = null; last = null; this.pendingSelect = null; this.input.setDefaultCursor('grab') }
     this.input.setDefaultCursor('grab')
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { downAt = { x: p.x, y: p.y } })
+    // Only the primary button grabs the map or selects: the handlers
+    // used to ignore which button was pressed, so a right-click on a
+    // sprite or its label selected that agent (behind the context
+    // menu the click opens) and a right- or middle-button drag
+    // panned the camera and dropped a follow exactly like a left
+    // drag, measured in a browser probe at 1400x900. Touch and pen
+    // report button 0, so they keep working; the release handlers
+    // below gate the same way, so releasing a second button during
+    // a left press neither selects early nor ends the pan.
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => { if (p.button === 0) downAt = { x: p.x, y: p.y } })
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!p.isDown || !downAt) { if (dragging) endDrag(); return }
       if (!dragging) {
@@ -365,8 +374,8 @@ export class PhaserScene extends Phaser.Scene {
     // a click still selects without dropping a follow. Releasing
     // off-canvas selects nothing, and a candidate whose agent left
     // the world mid-press is dropped rather than selected stale.
-    this.input.on('pointerup', () => { if (!dragging && this.pendingSelect && engine.agents.some(a => a.id === this.pendingSelect)) useUI.getState().select(this.pendingSelect); endDrag() })
-    this.input.on('pointerupoutside', endDrag)
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => { if (p.button !== 0) return; if (!dragging && this.pendingSelect && engine.agents.some(a => a.id === this.pendingSelect)) useUI.getState().select(this.pendingSelect); endDrag() })
+    this.input.on('pointerupoutside', (p: Phaser.Input.Pointer) => { if (p.button === 0) endDrag() })
     // A resize keeps the world point at the centre of the pane centred:
     // setViewport alone preserves scroll, so the view stays anchored to
     // the pane's top-left corner — collapsing the registry panel
@@ -446,7 +455,7 @@ export class PhaserScene extends Phaser.Scene {
     // Record the press only; the pointerup handler in create()
     // selects it if the press turns out to be a click, not the
     // start of a pan drag.
-    sprite.on('pointerdown', () => { this.pendingSelect = a.id })
+    sprite.on('pointerdown', (p: Phaser.Input.Pointer) => { if (p.button === 0) this.pendingSelect = a.id })
     const label = this.add.text(0, -28, labelName(a.name), { fontSize: '10px', color: '#fff', backgroundColor: '#111827' }).setOrigin(0.5)
     // The label is clickable like the sprite: co-located agents'
     // labels spread into a grid far from their sprites (see
@@ -462,7 +471,7 @@ export class PhaserScene extends Phaser.Scene {
     // Depth still decides overlaps: update() lowers a label behind
     // any front sprite it covers, so that sprite keeps its clicks.
     label.setInteractive(new Phaser.Geom.Rectangle(0, 0, 1, 1), (_hitArea: Phaser.Geom.Rectangle, x: number, y: number) => x >= 0 && y >= 0 && x <= label.width && y <= label.height)
-    label.on('pointerdown', () => { this.pendingSelect = a.id })
+    label.on('pointerdown', (p: Phaser.Input.Pointer) => { if (p.button === 0) this.pendingSelect = a.id })
     this.agentObjs.set(id, { sprite, shadow, ring, label, prevX: a.pos.x, prevY: a.pos.y, facing: 'down', frame: 'idle', timer: 0, role: a.role, index, hitRows: new Map() })
   }
   follow(id: string) { this.followId = id }

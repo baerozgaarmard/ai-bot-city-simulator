@@ -24,7 +24,7 @@ describe('camera drag threshold', () => {
     const drag = src.slice(src.indexOf('let dragging'), src.indexOf("this.scale.on('resize'"))
     // Press records the origin; it must not claim a drag (or the
     // grabbing cursor) by itself.
-    expect(drag).toMatch(/this\.input\.on\('pointerdown', \(p: Phaser\.Input\.Pointer\) => \{ downAt = \{ x: p\.x, y: p\.y \} \}\)/)
+    expect(drag).toMatch(/this\.input\.on\('pointerdown', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button === 0\) downAt = \{ x: p\.x, y: p\.y \} \}\)/)
     // The threshold guard stands before the drag start that clears
     // follow — drift under it returns without touching followId.
     const guard = drag.indexOf('Math.hypot(p.x - downAt.x, p.y - downAt.y) <= 4')
@@ -37,8 +37,8 @@ describe('camera drag threshold', () => {
     // pointerup also settles a pending sprite selection (only when
     // no drag started — see sprite-drag-select.test.ts), then ends
     // the drag exactly as before.
-    expect(drag).toMatch(/this\.input\.on\('pointerup', \(\) => \{ if \(!dragging && this\.pendingSelect && engine\.agents\.some\(a => a\.id === this\.pendingSelect\)\) useUI\.getState\(\)\.select\(this\.pendingSelect\); endDrag\(\) \}\)/)
-    expect(drag).toMatch(/this\.input\.on\('pointerupoutside', endDrag\)/)
+    expect(drag).toMatch(/this\.input\.on\('pointerup', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button !== 0\) return; if \(!dragging && this\.pendingSelect && engine\.agents\.some\(a => a\.id === this\.pendingSelect\)\) useUI\.getState\(\)\.select\(this\.pendingSelect\); endDrag\(\) \}\)/)
+    expect(drag).toMatch(/this\.input\.on\('pointerupoutside', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button === 0\) endDrag\(\) \}\)/)
     expect(drag).toMatch(/this\.input\.setDefaultCursor\('grab'\)/)
     // The old unconditional forms must be gone, not shadowed.
     expect(src).not.toMatch(/if \(p\.button === 0\) this\.input\.setDefaultCursor\('grabbing'\)/)
