@@ -242,7 +242,12 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // musical format controls (U+1D173-U+1D17A) — a name of only U+3164
 // created a blank agent and 'Chef' plus a tag character split the
 // filter — so they strip too, closing the set. ZWNJ/ZWJ stay:
-// Indic and Persian names and emoji need them.
+// Indic and Persian names and emoji need them. The C0/C1 control
+// characters pasted terminal and log text carries (BEL, ESC, DEL)
+// are the same hole outside that set — a name of only U+0007
+// created a blank agent and 'Chef' plus BEL split the filter — so
+// they strip too; the whitespace controls (U+0009-U+000D) stay for
+// the spacing collapse below, so 'Mary\tJane' stores spaced.
 // The hyphen variants pasted text carries (U+2010, and U+2011, Word's
 // non-breaking hyphen) are the curly apostrophe's twin — NFKC leaves
 // both, so a pasted 'Anne\u2011Marie' passed the duplicate check beside
@@ -254,7 +259,7 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // 'James \u201cJim\u201d' passed the duplicate check beside 'James "Jim"'
 // and a 'Night \u201cOwl\u201d Guard' split the role filter and palette — so
 // they fold to the straight double quote a keyboard types.
-const INVISIBLE = /[\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu
+const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu
 // Case-insensitive comparison folds Greek final sigma too:
 // toLowerCase() keeps ς (U+03C2) distinct from σ (U+03C3) though both
 // are case variants of Σ and Unicode case folding maps ς to σ, so a

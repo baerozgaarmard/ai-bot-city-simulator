@@ -47,9 +47,11 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // Invisible format characters pasted text carries (zero-width space,
 // soft hyphen, word joiner, bidi controls and marks, invisible math
 // operators, variation selectors, Hangul fillers, tag characters
-// and the rest of the default-ignorable set) strip on both sides,
-// so a pasted 'zed\u200b' still finds Zed's row. Hyphen variants pasted text
-// carries (U+2010/U+2011, Word's non-breaking hyphen) fold to the
+// and the rest of the default-ignorable set, plus the C0/C1
+// control characters pasted terminal text carries) strip on both
+// sides, so a pasted 'zed\u200b' still finds Zed's row. Hyphen
+// variants pasted text carries (U+2010/U+2011, Word's
+// non-breaking hyphen) fold to the
 // ASCII hyphen, so 'anne-marie' finds an 'Anne\u2011Marie' row and a
 // pasted non-breaking hyphen finds the plain row. Curly double
 // quotes (U+201C/U+201D, what autocorrect puts around a nickname)
@@ -58,7 +60,7 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // σ; toLowerCase does not), so 'νικοσ' — what a Greek keyboard's
 // sigma key types — finds a 'Νίκος' row.
 const SEARCH_FOLD: Record<string, string> = { æ: 'ae', œ: 'oe', ß: 'ss', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' }
-const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/[\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu, '').toLowerCase().replace(/ς/g, 'σ').replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
+const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu, '').toLowerCase().replace(/ς/g, 'σ').replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
 export const matchesSearch = (haystack: string, query: string) => foldSearch(query).split(/\s+/).filter(Boolean).every(term => foldSearch(haystack).includes(term))
 
 export default function App() {
@@ -319,12 +321,13 @@ export default function App() {
     // Invisible format characters (zero-width space, soft hyphen,
     // word joiner, bidi controls and marks, invisible math
     // operators, variation selectors, Hangul fillers, tag
-    // characters and the rest of the default-ignorable set) strip
-    // before the required and duplicate checks, like addAgent
+    // characters and the rest of the default-ignorable set, plus
+    // the C0/C1 control characters pasted terminal text carries)
+    // strip before the required and duplicate checks, like addAgent
     // strips them when storing: a
     // name of only U+200B passed trim() and created a blank agent,
     // and 'Alice\u200b' passed the duplicate check beside Alice.
-    const stripInvisible = (s: string) => s.replace(/[\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu, '')
+    const stripInvisible = (s: string) => s.replace(/[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu, '')
     if (!stripInvisible(form.name).trim()) { fail('name', 'Name is required.'); return }
     // Compared whitespace-collapsed and NFKC-normalized on both
     // sides, like addAgent stores the name: a typed 'Mary  Jane'
