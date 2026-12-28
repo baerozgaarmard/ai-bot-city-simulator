@@ -448,6 +448,21 @@ export class PhaserScene extends Phaser.Scene {
     // start of a pan drag.
     sprite.on('pointerdown', () => { this.pendingSelect = a.id })
     const label = this.add.text(0, -28, labelName(a.name), { fontSize: '10px', color: '#fff', backgroundColor: '#111827' }).setOrigin(0.5)
+    // The label is clickable like the sprite: co-located agents'
+    // labels spread into a grid far from their sprites (see
+    // labelSlotOffset), so in a crowd the nameplate is the part that
+    // identifies the agent, but only the sprite's opaque pixels
+    // recorded a press — clicking Bob's label centre, 108 screen
+    // px from his sprite, selected nobody in a browser probe. Same
+    // pendingSelect press as the sprite, so a pan drag starting on a
+    // label still pans instead of selecting. The hit callback reads
+    // the label's current size: the text gains a state line (and a
+    // Paused suffix) after creation, so a hit area snapshotted from
+    // the name-only label would miss the lower half actually drawn.
+    // Depth still decides overlaps: update() lowers a label behind
+    // any front sprite it covers, so that sprite keeps its clicks.
+    label.setInteractive(new Phaser.Geom.Rectangle(0, 0, 1, 1), (_hitArea: Phaser.Geom.Rectangle, x: number, y: number) => x >= 0 && y >= 0 && x <= label.width && y <= label.height)
+    label.on('pointerdown', () => { this.pendingSelect = a.id })
     this.agentObjs.set(id, { sprite, shadow, ring, label, prevX: a.pos.x, prevY: a.pos.y, facing: 'down', frame: 'idle', timer: 0, role: a.role, index, hitRows: new Map() })
   }
   follow(id: string) { this.followId = id }
