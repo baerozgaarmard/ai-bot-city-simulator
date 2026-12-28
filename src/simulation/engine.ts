@@ -230,7 +230,18 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // created a blank agent and 'Chef\u200f' split the filter — so
 // they strip too. Variation selectors (U+FE00-U+FE0F, the U+FE0F
 // pasted emoji text carries) render as nothing on their own and
-// were the same hole again — so they strip too. ZWNJ/ZWJ stay:
+// were the same hole again — so they strip too. The rest of the
+// default-ignorable set was still open the same way: the Hangul
+// fillers (U+3164/U+FFA0, the classic blank-name characters, and
+// U+115F/U+1160 they normalize to), tag characters (U+E0001,
+// U+E0020-U+E007F, what subdivision flag emoji carry), the
+// variation-selector supplement (U+E0100-U+E01EF), Mongolian free
+// variation selectors and vowel separator (U+180B-U+180F), Khmer
+// inherent aq/aa (U+17B4/U+17B5), interlinear annotation anchors
+// (U+FFF9-U+FFFB), shorthand format controls (U+1BCA0-U+1BCA3) and
+// musical format controls (U+1D173-U+1D17A) — a name of only U+3164
+// created a blank agent and 'Chef' plus a tag character split the
+// filter — so they strip too, closing the set. ZWNJ/ZWJ stay:
 // Indic and Persian names and emoji need them.
 // The hyphen variants pasted text carries (U+2010, and U+2011, Word's
 // non-breaking hyphen) are the curly apostrophe's twin — NFKC leaves
@@ -243,7 +254,7 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // 'James \u201cJim\u201d' passed the duplicate check beside 'James "Jim"'
 // and a 'Night \u201cOwl\u201d Guard' split the role filter and palette — so
 // they fold to the straight double quote a keyboard types.
-const INVISIBLE = /[\u00ad\u034f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufe00-\ufe0f\ufeff]/g
+const INVISIBLE = /[\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu
 // Case-insensitive comparison folds Greek final sigma too:
 // toLowerCase() keeps ς (U+03C2) distinct from σ (U+03C3) though both
 // are case variants of Σ and Unicode case folding maps ς to σ, so a
