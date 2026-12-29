@@ -22,7 +22,7 @@ describe('Add Agent dialog behaves as the modal it declares', () => {
     // listens on document while the dialog is open (see
     // add-agent-dialog-focus-loss.test.ts for why it cannot be the
     // overlay's onKeyDown).
-    expect(app).toMatch(/role="dialog" aria-modal="true" aria-label="Add agent" onClick=\{e => \{ if \(e\.target === e\.currentTarget\) closeAdd\(\) \}\}/)
+    expect(app).toMatch(/role="dialog" aria-modal="true" aria-label="Add agent" onMouseDown=\{e => \{ backdropPressRef\.current = e\.button === 0 && e\.target === e\.currentTarget \}\} onMouseUp=\{e => \{ const pressed = backdropPressRef\.current; backdropPressRef\.current = false; if \(e\.button === 0 && e\.target === e\.currentTarget && pressed\) closeAdd\(\) \}\}/)
     expect(app).toMatch(/document\.addEventListener\('keydown', onDialogKey\)/)
     // Escape closes; Tab wraps at both ends of the focusable list.
     expect(app).toMatch(/if \(e\.key === 'Escape'\) \{ e\.preventDefault\(\); closeAdd\(\); return \}/)
@@ -30,7 +30,7 @@ describe('Add Agent dialog behaves as the modal it declares', () => {
     expect(app).toMatch(/e\.shiftKey && document\.activeElement === first/)
     expect(app).toMatch(/!e\.shiftKey && document\.activeElement === last/)
     // Every close path returns focus to the button that opened it.
-    expect(app).toMatch(/const closeAdd = \(\) => \{ setShowAdd\(false\); addBtnRef\.current\?\.focus\(\) \}/)
+    expect(app).toMatch(/const closeAdd = \(\) => \{ backdropPressRef\.current = false; setShowAdd\(false\); addBtnRef\.current\?\.focus\(\) \}/)
     expect(app).toMatch(/<button ref=\{addBtnRef\}[^>]*onClick=\{\(\) => \{ setFormError\(''\); setShowAdd\(true\) \}\}/)
     expect(app).toMatch(/onClick=\{closeAdd\}>Cancel<\/button>/)
     expect(app).not.toMatch(/setShowAdd\(false\)[^\n]*Cancel/)

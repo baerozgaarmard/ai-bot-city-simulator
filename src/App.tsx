@@ -115,7 +115,18 @@ export default function App() {
   // operable with the dialog open, measured in a browser probe),
   // and closing returns focus to the Add Agent button that opened
   // it instead of dropping it on <body>.
-  const closeAdd = () => { setShowAdd(false); addBtnRef.current?.focus() }
+  // A backdrop close needs the press and the release both on the
+  // backdrop: the old onClick check (target === currentTarget)
+  // could not tell a backdrop click from a drag, because click
+  // fires on the press/release common ancestor — pressing in the
+  // name field to select text and releasing over the backdrop
+  // closed the dialog, and so did pressing the backdrop and
+  // releasing inside the panel, measured in a browser probe at
+  // 1400x900. The press is recorded on mousedown and consumed on
+  // mouseup; only a primary-button press that starts and ends on
+  // the backdrop closes, like a plain backdrop click always did.
+  const backdropPressRef = useRef(false)
+  const closeAdd = () => { backdropPressRef.current = false; setShowAdd(false); addBtnRef.current?.focus() }
   // The key handler listens on document, not on the overlay div:
   // as the div's onKeyDown it only fired while focus was inside
   // the dialog, and clicking the dialog title (or any
@@ -782,7 +793,7 @@ export default function App() {
         {ui.rightCollapsed && sel && <button className="w-8 shrink-0 border-l border-gray-800 text-xs min-h-[44px] [writing-mode:vertical-rl] max-lg:relative max-lg:z-50 max-lg:bg-[#0a0a0b]" aria-label="Show agent inspector panel" ref={rightToggleRef} onClick={() => toggleFocus(rightToggleRef, openRight())}>◀ Inspector</button>}
       </div>
       {showAdd && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50" role="dialog" aria-modal="true" aria-label="Add agent" onClick={e => { if (e.target === e.currentTarget) closeAdd() }}>
+        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50" role="dialog" aria-modal="true" aria-label="Add agent" onMouseDown={e => { backdropPressRef.current = e.button === 0 && e.target === e.currentTarget }} onMouseUp={e => { const pressed = backdropPressRef.current; backdropPressRef.current = false; if (e.button === 0 && e.target === e.currentTarget && pressed) closeAdd() }}>
           {/* The panel caps its height as well as its width and
               scrolls inside itself: uncapped it measures 464px, so
               on an 844x390 landscape phone the centred panel spanned
