@@ -131,6 +131,17 @@ export default function App() {
   useEffect(() => {
     if (!showAdd) return
     const onDialogKey = (e: KeyboardEvent) => {
+      // Keys still composing belong to the IME, not the dialog:
+      // Escape pressed to cancel an IME composition in the name or
+      // occupation field (Japanese/Chinese/Korean input) arrives as
+      // key 'Escape' with isComposing set, and matching e.key alone
+      // closed the whole dialog instead of just cancelling the
+      // composition, preventDefaulting the key on the way out,
+      // measured in a browser probe at 1400x900. Tab during
+      // composition cycles candidates in some IMEs and was captured
+      // by the trap below the same way. A plain Escape/Tab after
+      // composition ends keeps the modal behaviour.
+      if (e.isComposing) return
       if (e.key === 'Escape') { e.preventDefault(); closeAdd(); return }
       if (e.key !== 'Tab') return
       const focusables = [...(document.querySelector('[role="dialog"]')?.querySelectorAll<HTMLElement>('input, select, button') ?? [])]
