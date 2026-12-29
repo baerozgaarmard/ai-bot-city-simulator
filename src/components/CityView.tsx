@@ -57,6 +57,18 @@ export default function CityView() {
   // so Phaser stays out of the first bundle. Selection already has
   // a keyboard path (the registry rows), so it needs no key here.
   const onCityKey = (e: KeyboardEvent) => {
+    // Modified keys belong to the browser/OS, not the camera: the
+    // handler used to match e.key alone, so with the city focused
+    // Alt+ArrowRight (browser forward; Alt+ArrowLeft is back)
+    // panned the camera instead, and Ctrl/Cmd+= — browser zoom,
+    // the control a low-vision user reaches for — zoomed the city
+    // and preventDefault blocked the page zoom, measured in a
+    // browser probe at 1400x900 (Alt/Ctrl/Meta+ArrowRight each
+    // scrolled the same 102.61px as a plain ArrowRight, Ctrl+=
+    // took the city zoom 0.624 -> 0.780). Shift stays: '+' and
+    // '_' are shifted keys on common layouts, so gating it would
+    // break the zoom keys themselves.
+    if (e.ctrlKey || e.metaKey || e.altKey) return
     const step = 64
     const pan: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }
     if (pan[e.key]) { e.preventDefault(); const [dx, dy] = pan[e.key]; import('../city/PhaserScene').then(s => s.panCamera(dx, dy)) }
