@@ -305,7 +305,17 @@ export class PhaserScene extends Phaser.Scene {
     // gives the grabbed tile. While following an agent update()
     // re-centres on it next frame, so the shift is moot there and
     // zoom stays centred on the agent.
-    this.input.on('wheel', (p: Phaser.Input.Pointer, _o: any, _dx: number, dy: number) => { const cam = this.cameras.main; const z0 = cam.zoom, z1 = Phaser.Math.Clamp(z0 - dy * 0.001, 0.1, 2.5); cam.scrollX += (p.x - cam.x - cam.width / 2) * (1 / z0 - 1 / z1); cam.scrollY += (p.y - cam.y - cam.height / 2) * (1 / z0 - 1 / z1); cam.setZoom(z1) })
+    // Normalize dy to pixels first: Phaser passes the DOM deltaY
+    // through raw, and its unit is the event's deltaMode — Chrome
+    // sends a notch as 100 pixels (mode 0), Firefox as 3 lines
+    // (mode 1), page-scrolling setups as 1 page (mode 2) — so the
+    // raw value made one notch step 0.1 of zoom in Chrome but
+    // 0.003 in Firefox, wheel zoom effectively dead there
+    // (measured in a browser probe from zoom 0.5: pixel notch
+    // 0.600, line notch 0.503, page notch 0.501). A line counts as
+    // 33px (a 3-line notch ≈ Chrome's 100px notch) and a page as
+    // the pane height, so a notch zooms the same in every browser.
+    this.input.on('wheel', (p: Phaser.Input.Pointer, _o: any, _dx: number, dy: number) => { const cam = this.cameras.main; const mode = (p.event as WheelEvent).deltaMode; if (mode === 1) dy *= 33; else if (mode === 2) dy *= cam.height; const z0 = cam.zoom, z1 = Phaser.Math.Clamp(z0 - dy * 0.001, 0.1, 2.5); cam.scrollX += (p.x - cam.x - cam.width / 2) * (1 / z0 - 1 / z1); cam.scrollY += (p.y - cam.y - cam.height / 2) * (1 / z0 - 1 / z1); cam.setZoom(z1) })
     let dragging = false; let last: { x: number; y: number } | null = null; let downAt: { x: number; y: number } | null = null
     // Grabbing the map takes the camera back from follow mode: update()
     // re-centres on the followed agent every frame, so while followId
