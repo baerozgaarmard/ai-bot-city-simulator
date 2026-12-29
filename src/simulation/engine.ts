@@ -258,8 +258,16 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // around a nickname are the apostrophe's other twin — a pasted
 // 'James \u201cJim\u201d' passed the duplicate check beside 'James "Jim"'
 // and a 'Night \u201cOwl\u201d Guard' split the role filter and palette — so
-// they fold to the straight double quote a keyboard types.
-const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu
+// they fold to the straight double quote a keyboard types. The
+// braille blank (U+2800) is the same hole outside the format
+// set: an empty braille cell renders blank, is not whitespace to
+// trim() or \s, and NFKC leaves it, so a name of only U+2800
+// created a blank agent and 'Chef' plus U+2800 missed the seed
+// lookup and split the filter — so it strips too. ZWNJ/ZWJ
+// (U+200C/U+200D) still stay inside a real name, but a name or
+// role of only joiners renders as nothing, so collapseWs below
+// collapses that to empty for the required checks to reject.
+const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu
 // Case-insensitive comparison folds Greek final sigma too:
 // toLowerCase() keeps ς (U+03C2) distinct from σ (U+03C3) though both
 // are case variants of Σ and Unicode case folding maps ς to σ, so a
@@ -274,7 +282,7 @@ const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u1
 // covers it. Storage keeps the typed spelling — ς and ß are the
 // correct forms — only comparisons fold.
 const caseKey = (s: string) => s.toLowerCase().replace(/ς/g, 'σ').replace(/ß/g, 'ss')
-const collapseWs = (s: string) => s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(INVISIBLE, '').trim().replace(/\s+/g, ' ')
+const collapseWs = (s: string) => { const c = s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(INVISIBLE, '').trim().replace(/\s+/g, ' '); return /^[\u200c\u200d ]+$/.test(c) ? '' : c }
 const canonicalRole = (role: string) => { const collapsed = collapseWs(role); return ROLE_BY_LOWER[collapsed.toLowerCase()] ?? collapsed }
 
 let uid = 0
@@ -1388,7 +1396,10 @@ export class SimEngine {
       // A name/role of only invisible characters passes the trim
       // check above but is blank once stripped, like the blank the
       // form rejects; reject it instead of loading a blank agent.
-      if (a.name === '') throw new Error('Saved world has a malformed agent entry')
+      // A name of only joiners (kept inside real names, so not
+      // stripped above) is blank the same way; a joiner-only role
+      // already collapses to '' through canonicalRole below.
+      if (a.name.replace(/[\u200c\u200d]/g, '').trim() === '') throw new Error('Saved world has a malformed agent entry')
       // Names are unique in live operation too: the seed table's 24
       // names are distinct and the Add Agent form rejects a name an
       // existing agent already has (compared trimmed and
