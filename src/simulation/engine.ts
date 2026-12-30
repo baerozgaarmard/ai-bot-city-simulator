@@ -267,6 +267,11 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // (U+200C/U+200D) still stay inside a real name, but a name or
 // role of only joiners renders as nothing, so collapseWs below
 // collapses that to empty for the required checks to reject.
+// Combining marks are the same hole with a visible speck: they
+// stay on their base letters, but a name or role of only marks
+// (accents, vowel signs, tone marks) has no base character to
+// attach to and renders as a few floating marks, so collapseWs
+// collapses that to empty too.
 const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu
 // Case-insensitive comparison folds Greek final sigma too:
 // toLowerCase() keeps ς (U+03C2) distinct from σ (U+03C3) though both
@@ -289,7 +294,7 @@ const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u1
 // i-plus-dot sequence folds to plain i, which also covers a name
 // typed in that decomposed form.
 const caseKey = (s: string) => s.toLowerCase().replace(/ς/g, 'σ').replace(/ß/g, 'ss').replace(/i\u0307/g, 'i')
-const collapseWs = (s: string) => { const c = s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(INVISIBLE, '').trim().replace(/\s+/g, ' '); return /^[\u200c\u200d ]+$/.test(c) ? '' : c }
+const collapseWs = (s: string) => { const c = s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(INVISIBLE, '').trim().replace(/\s+/g, ' '); return /^[\u200c\u200d \p{M}]+$/u.test(c) ? '' : c }
 const canonicalRole = (role: string) => { const collapsed = collapseWs(role); return ROLE_BY_LOWER[collapsed.toLowerCase()] ?? collapsed }
 
 let uid = 0
