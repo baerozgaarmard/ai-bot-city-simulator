@@ -275,10 +275,19 @@ export function labelSlotOffset(slot: number, count: number, maxLabelWidth: numb
 // on the cafe entrance, sprites at x ~565-587, labels at x 322
 // and 831). The registry row already truncates the name; the
 // canvas label does the same, while the inspector and Agents view
-// keep printing it in full, wrapped. Sliced by code point so an
-// emoji at the cap is not split into a lone surrogate.
+// keep printing it in full, wrapped. Sliced by grapheme cluster,
+// not code point: a flag emoji (two regional indicators), a ZWJ
+// family emoji or a Devanagari syllable straddling the cap was cut
+// in half — the flag rendered as one boxed regional-indicator
+// letter, the family lost everyone after the first person —
+// measured in a browser probe at 1400x900. Intl.Segmenter is the
+// platform grapheme splitter; where it is missing (older Safari)
+// the code-point slice remains as the fallback. One shared
+// segmenter: labelName runs per agent per frame in update().
+const graphemes: { segment: (s: string) => Iterable<{ segment: string }> } | null =
+  typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new (Intl as any).Segmenter(undefined, { granularity: 'grapheme' }) : null
 export function labelName(name: string): string {
-  const chars = [...name]
+  const chars = graphemes ? [...graphemes.segment(name)].map(s => s.segment) : [...name]
   return chars.length <= 18 ? name : chars.slice(0, 17).join('') + '…'
 }
 // Depth for the selected agent's path line, from the iso sy of the
