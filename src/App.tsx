@@ -366,9 +366,12 @@ export default function App() {
     // 'James \u201cJim\u201d' beside 'James "Jim"', and a σ-final
     // 'Νίκοσ' beside 'Νίκος' (final sigma folds to medial, as in
     // the search fold), and 'STRASSE' beside 'Straße' (ß folds to
-    // ss, its usual uppercase), are the same name and must
-    // be rejected, not stored as an identical-looking twin.
-    const nameKey = (s: string) => stripInvisible(s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-')).trim().replace(/\s+/g, ' ').toLowerCase().replace(/ς/g, 'σ').replace(/ß/g, 'ss')
+    // ss, its usual uppercase), and 'İREM' beside 'irem' (İ is the
+    // Turkish uppercase of i, but toLowerCase maps it to i plus a
+    // combining dot above, so the dot folds away), are the same
+    // name and must be rejected, not stored as an identical-looking
+    // twin.
+    const nameKey = (s: string) => stripInvisible(s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-')).trim().replace(/\s+/g, ' ').toLowerCase().replace(/ς/g, 'σ').replace(/ß/g, 'ss').replace(/i\u0307/g, 'i')
     if (agents.some(a => nameKey(a.name) === nameKey(form.name))) { fail('name', 'An agent with that name already exists.'); return }
     // Role is required and trimmed, like the name: addAgent looks the
     // role up verbatim in WORKPLACE_BY_ROLE and the sprite palette, so

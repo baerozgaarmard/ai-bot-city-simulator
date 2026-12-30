@@ -280,8 +280,15 @@ const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u1
 // filter beside 'Straßenkehrer'; search already folded ß, the
 // comparisons did not. Capital ẞ lowercases to ß, so one replace
 // covers it. Storage keeps the typed spelling — ς and ß are the
-// correct forms — only comparisons fold.
-const caseKey = (s: string) => s.toLowerCase().replace(/ς/g, 'σ').replace(/ß/g, 'ss')
+// correct forms — only comparisons fold. Turkish dotted capital I
+// (İ, U+0130) is the same hole: it is the uppercase of i, but
+// toLowerCase() maps it to i plus a combining dot above (U+0307),
+// so 'İREM' passed the duplicate check beside 'irem' and an
+// 'İŞÇİ' split the role filter beside 'işçi', hashing to a
+// different sprite palette; search already folded İ to i. The
+// i-plus-dot sequence folds to plain i, which also covers a name
+// typed in that decomposed form.
+const caseKey = (s: string) => s.toLowerCase().replace(/ς/g, 'σ').replace(/ß/g, 'ss').replace(/i\u0307/g, 'i')
 const collapseWs = (s: string) => { const c = s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(INVISIBLE, '').trim().replace(/\s+/g, ' '); return /^[\u200c\u200d ]+$/.test(c) ? '' : c }
 const canonicalRole = (role: string) => { const collapsed = collapseWs(role); return ROLE_BY_LOWER[collapsed.toLowerCase()] ?? collapsed }
 
