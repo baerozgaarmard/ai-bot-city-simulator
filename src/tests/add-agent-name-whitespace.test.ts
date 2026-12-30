@@ -13,8 +13,8 @@ import { SimEngine } from '../simulation/engine'
 // duplicate check compares the collapsed spelling on both sides, so
 // the twin is rejected whichever spacing is typed — and a
 // double-spaced agent loaded from a pre-fix save blocks its
-// single-spaced twin too. restore() itself is untouched: a pre-fix
-// save keeps its name and history verbatim.
+// single-spaced twin too. (restore() now collapses the saved name
+// itself; see restore-name-whitespace.test.ts.)
 describe('add agent name internal whitespace', () => {
   const mk = (e: SimEngine, name: string) =>
     e.addAgent({ name, role: 'Chef', personality: { sociability: 60, energyNeed: 60, curiosity: 60, routine: 50 }, locationId: 'cafe', energy: 80, mood: 70 })

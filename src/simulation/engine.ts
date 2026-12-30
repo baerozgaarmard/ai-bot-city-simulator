@@ -1384,15 +1384,18 @@ export class SimEngine {
       if (seenIds.has(a.id)) throw new Error('Saved world has a duplicate agent id')
       seenIds.add(a.id)
       // The name and role get the same normalization addAgent gives
-      // them: the form trims the name and canonicalRole trims and
-      // case-matches the role, so live operation only ever stores
-      // the trimmed name and the canonical role spelling. A
-      // hand-edited ' chef ' loaded verbatim missed the Chef
-      // palette (a hashed fallback sprite with no hat) and showed
-      // as a separate ' chef ' entry in the role filter. A real
-      // save is never touched: its names and roles are already in
-      // this form.
-      a.name = a.name.trim().normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(INVISIBLE, '')
+      // them: collapseWs collapses the name's spacing and
+      // canonicalRole trims and case-matches the role, so live
+      // operation only ever stores the single-spaced name and the
+      // canonical role spelling. A hand-edited ' chef ' loaded
+      // verbatim missed the Chef palette (a hashed fallback sprite
+      // with no hat) and showed as a separate ' chef ' entry in the
+      // role filter; a 'Mary  Jane' beside a 'Mary Jane' (or a tab,
+      // or padding an invisible strip leaves behind) loaded as her
+      // identical-looking twin, which the duplicate check below
+      // could not see while the spacing survived. A real save is
+      // never touched: its names and roles are already in this form.
+      a.name = collapseWs(a.name)
       // A name/role of only invisible characters passes the trim
       // check above but is blank once stripped, like the blank the
       // form rejects; reject it instead of loading a blank agent.
@@ -1785,12 +1788,13 @@ export class SimEngine {
     const messageOk = (e: any) => {
       // A pre-fix save's messages name the decomposed (or fullwidth /
       // ligature / curly-apostrophe / invisible-character /
-      // hyphen-variant / curly-double-quote) spelling while the
-      // restored name/role above are folded; normalize the message
-      // once here so every template
-      // check and name slice below sees the same form instead of
-      // dropping genuine history as forged.
-      e.message = e.message.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(INVISIBLE, '')
+      // hyphen-variant / curly-double-quote / double-spaced)
+      // spelling while the restored name/role above are folded;
+      // normalize the message once here, with the same collapseWs
+      // the name gets, so every template check and name slice below
+      // sees the same form instead of dropping genuine history as
+      // forged.
+      e.message = collapseWs(e.message)
       const a = agentById.get(e.agentId); const loc = LOCATIONS.find(l => l.id === e.locationId)
       if (!a || !loc) return false
       // Whitespace-collapsed and case-folded, not verbatim: a save
