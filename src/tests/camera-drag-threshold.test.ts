@@ -37,7 +37,7 @@ describe('camera drag threshold', () => {
     // pointerup also settles a pending sprite selection (only when
     // no drag started — see sprite-drag-select.test.ts), then ends
     // the drag exactly as before.
-    expect(drag).toMatch(/this\.input\.on\('pointerup', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button !== 0\) return; if \(!dragging && this\.pendingSelect && engine\.agents\.some\(a => a\.id === this\.pendingSelect\)\) useUI\.getState\(\)\.select\(this\.pendingSelect\); endDrag\(\) \}\)/)
+    expect(drag).toMatch(/this\.input\.on\('pointerup', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button !== 0\) return; if \(!dragging && !p\.wasCanceled && this\.pendingSelect && engine\.agents\.some\(a => a\.id === this\.pendingSelect\)\) useUI\.getState\(\)\.select\(this\.pendingSelect\); endDrag\(\) \}\)/)
     expect(drag).toMatch(/this\.input\.on\('pointerupoutside', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button === 0\) endDrag\(\) \}\)/)
     expect(drag).toMatch(/this\.input\.setDefaultCursor\('grab'\)/)
     // The old unconditional forms must be gone, not shadowed.

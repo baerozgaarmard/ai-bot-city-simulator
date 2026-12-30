@@ -384,7 +384,15 @@ export class PhaserScene extends Phaser.Scene {
     // a click still selects without dropping a follow. Releasing
     // off-canvas selects nothing, and a candidate whose agent left
     // the world mid-press is dropped rather than selected stale.
-    this.input.on('pointerup', (p: Phaser.Input.Pointer) => { if (p.button !== 0) return; if (!dragging && this.pendingSelect && engine.agents.some(a => a.id === this.pendingSelect)) useUI.getState().select(this.pendingSelect); endDrag() })
+    // A canceled touch selects nothing either: Phaser routes
+    // touchcancel (the browser or OS taking the gesture over — a
+    // system gesture, an interruption, palm rejection) through the
+    // same pointerup as a real release, flagging it wasCanceled,
+    // so tapping Bob's label and having the touch canceled still
+    // selected Bob, measured in a browser probe at 1400x900. The
+    // cancel still ends the drag and clears the candidate via
+    // endDrag; only the selection is skipped.
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => { if (p.button !== 0) return; if (!dragging && !p.wasCanceled && this.pendingSelect && engine.agents.some(a => a.id === this.pendingSelect)) useUI.getState().select(this.pendingSelect); endDrag() })
     this.input.on('pointerupoutside', (p: Phaser.Input.Pointer) => { if (p.button === 0) endDrag() })
     // A resize keeps the world point at the centre of the pane centred:
     // setViewport alone preserves scroll, so the view stays anchored to

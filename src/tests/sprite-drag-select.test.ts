@@ -29,7 +29,7 @@ describe('sprite drag select', () => {
     // candidate on every release path, off-canvas included.
     const drag = src.slice(src.indexOf('let dragging'), src.indexOf("this.scale.on('resize'"))
     expect(drag).toMatch(/const endDrag = \(\) => \{ dragging = false; downAt = null; last = null; this\.pendingSelect = null; this\.input\.setDefaultCursor\('grab'\) \}/)
-    expect(drag).toMatch(/this\.input\.on\('pointerup', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button !== 0\) return; if \(!dragging && this\.pendingSelect && engine\.agents\.some\(a => a\.id === this\.pendingSelect\)\) useUI\.getState\(\)\.select\(this\.pendingSelect\); endDrag\(\) \}\)/)
+    expect(drag).toMatch(/this\.input\.on\('pointerup', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button !== 0\) return; if \(!dragging && !p\.wasCanceled && this\.pendingSelect && engine\.agents\.some\(a => a\.id === this\.pendingSelect\)\) useUI\.getState\(\)\.select\(this\.pendingSelect\); endDrag\(\) \}\)/)
     expect(drag).toMatch(/this\.input\.on\('pointerupoutside', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button === 0\) endDrag\(\) \}\)/)
     // State machine, mirroring the handlers: press sets the
     // candidate, travel past the 4px threshold starts the drag,

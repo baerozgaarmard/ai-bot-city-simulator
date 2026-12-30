@@ -26,7 +26,7 @@ describe('primary pointer button', () => {
     expect(src).toMatch(/label\.on\('pointerdown', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button === 0\) this\.pendingSelect = a\.id \}\)/)
     // Releases: a non-primary release settles nothing and ends no drag.
     const drag = src.slice(src.indexOf('let dragging'), src.indexOf("this.scale.on('resize'"))
-    expect(drag).toMatch(/this\.input\.on\('pointerup', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button !== 0\) return; if \(!dragging && this\.pendingSelect/)
+    expect(drag).toMatch(/this\.input\.on\('pointerup', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button !== 0\) return; if \(!dragging && !p\.wasCanceled && this\.pendingSelect/)
     expect(drag).toMatch(/this\.input\.on\('pointerupoutside', \(p: Phaser\.Input\.Pointer\) => \{ if \(p\.button === 0\) endDrag\(\) \}\)/)
     // The ungated forms must be gone, not shadowed.
     expect(src).not.toMatch(/sprite\.on\('pointerdown', \(\) =>/)
