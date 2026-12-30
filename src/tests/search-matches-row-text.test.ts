@@ -50,7 +50,9 @@ describe('search boxes match the text their rows display', () => {
     expect(src).toContain("matchesSearch(`${a.name} ${a.role} ${a.state}${a.paused ? ' Paused' : ''}`, ui.search)")
     // Console row: [time] [category] agentName: message.
     expect(src).toContain('matchesSearch(`${e.time} ${e.category} ${e.agentName} ${e.message}`, ui.consoleSearch)')
-    // Memories row: [type] tick N: owner — summary.
-    expect(src).toContain('matchesSearch(`${m.type} tick ${m.tick} ${agentName(m.ownerId)} ${m.agentIds.map(agentName).join(\' \')} ${m.summary}`, ui.memorySearch)')
+    // Memories row: [type] tick N: owner — summary — importance N.
+    // Relevance: … (the tail is pinned in
+    // memory-search-importance.test.ts).
+    expect(src).toContain('matchesSearch(`${m.type} tick ${m.tick} ${agentName(m.ownerId)} ${m.agentIds.map(agentName).join(\' \')} ${m.summary} importance ${m.importance} relevance ${engine.relevanceWhy(m)}`, ui.memorySearch)')
   })
 })

@@ -236,7 +236,8 @@ export default function App() {
   // Each search box matches the text its rows display, not one field
   // of it: the registry row prints name, role and state, the console
   // row "[time] [category] name: message" and the Memories row
-  // "[type] tick N: owner — summary", but the searches matched the
+  // "[type] tick N: owner — summary — importance N. Relevance: …",
+  // but the searches matched the
   // name / message / summary alone — searching Chef over Bob's
   // "Chef · Walking" row, MOVEMENT over 24 [MOVEMENT] console rows,
   // or episodic over [episodic] memory rows all returned the
@@ -308,6 +309,11 @@ export default function App() {
   // read "Relationship with Alice improved…" with no way to tell it
   // was Bob's. The episodic summary names both parties, which is
   // why only the relationship half went missing.
+  // The row's tail is searchable too: it prints "importance N.
+  // Relevance: Importance N, tick T", but the haystack stopped at
+  // the summary, so "importance", "importance 7" and "relevance"
+  // all returned the no-match message over rows carrying exactly
+  // that text, measured in a browser probe at 1400x900.
   // The 200-row render cap must not be silent: the engine keeps up
   // to 1000 memories and passes 200 after ~4,000 sim-minutes, so the
   // sliced list hid up to 800 rows (300+ even for an episodic-only
@@ -315,7 +321,7 @@ export default function App() {
   // 1000" — and unlike the console's density slice there is no fuller
   // list behind this view. Matches are counted whole, rows capped,
   // and the view below says how many of how many it is showing.
-  const memoryMatches = useMemo(() => engine.memories.filter(m => (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && matchesSearch(`${m.type} tick ${m.tick} ${agentName(m.ownerId)} ${m.agentIds.map(agentName).join(' ')} ${m.summary}`, ui.memorySearch)), [ui.tick, ui.rev, ui.memorySearch, ui.memoryOwnerId])
+  const memoryMatches = useMemo(() => engine.memories.filter(m => (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && matchesSearch(`${m.type} tick ${m.tick} ${agentName(m.ownerId)} ${m.agentIds.map(agentName).join(' ')} ${m.summary} importance ${m.importance} relevance ${engine.relevanceWhy(m)}`, ui.memorySearch)), [ui.tick, ui.rev, ui.memorySearch, ui.memoryOwnerId])
   const memoryRows = memoryMatches.slice(0, 200)
   const logEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id)), [ui.tick, ui.rev, ui.clearedEvents])
   const recentMemories = sel ? engine.memories.filter(m => m.ownerId === sel.id).slice(0, 5) : []
