@@ -29,6 +29,25 @@ export const resetCamera = () => { if (sceneRef) sceneRef.resetView(); else pend
 export const panCamera = (dx: number, dy: number) => { sceneRef?.panBy(dx, dy) }
 export const zoomCamera = (factor: number) => { sceneRef?.zoomBy(factor) }
 export const getScene = () => sceneRef
+// "Ready" must mean the scene exists, not just that the Phaser chunk
+// loaded: CityView used to declare readiness right after constructing
+// the Game, but Phaser boots asynchronously and preload() then loads
+// the six v3 building PNGs (~600KB) before create() assigns sceneRef
+// — so on a slow connection the "Loading city…" text vanished and
+// the Zoom buttons appeared over a blank pane while zoomCamera still
+// forwarded to a null sceneRef and the buttons were dead, measured
+// in a browser probe with the PNGs delayed 4s (at 2s: loading text
+// gone, Zoom in present, Tick 0). CityView subscribes here before
+// constructing the Game and create() fires the callback once the
+// scene is live; subscribing onto an already-live scene (a remount)
+// answers immediately. The returned function unsubscribes, so an
+// unmounted CityView is never called back.
+let readyCallback: (() => void) | null = null
+export const onSceneReady = (cb: () => void) => {
+  if (sceneRef) { cb(); return () => {} }
+  readyCallback = cb
+  return () => { if (readyCallback === cb) readyCallback = null }
+}
 
 const hexNum = (h: string) => parseInt(h.replace('#', ''), 16)
 interface AgentObj { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Image; ring: Phaser.GameObjects.Image; label: Phaser.GameObjects.Text; prevX: number; prevY: number; facing: Dir; frame: Frame; timer: number; role: string; index: number; hitRows: Map<string, string[]> }
@@ -411,6 +430,10 @@ export class PhaserScene extends Phaser.Scene {
     // deliberately untouched, so a manual zoom/pan survives a resize.
     // While following an agent update() re-centres every frame anyway.
     this.scale.on('resize', (_gameSize: unknown, _baseSize: unknown, _displaySize: unknown, previousWidth: number, previousHeight: number) => { if (this.scale.width <= 0 || this.scale.height <= 0) return; const cam = this.cameras.main; const cx = cam.scrollX + previousWidth / 2, cy = cam.scrollY + previousHeight / 2; cam.setViewport(0, 0, this.scale.width, this.scale.height); cam.centerOn(cx, cy) })
+    // The scene is live now — sceneRef is set and the camera actions
+    // above reach it — so CityView may drop its loading text and show
+    // the zoom buttons (see onSceneReady).
+    const cb = readyCallback; readyCallback = null; cb?.()
   }
   ensureAgent(id: string) {
     const a = engine.agents.find(x => x.id === id)!; if (!a) return

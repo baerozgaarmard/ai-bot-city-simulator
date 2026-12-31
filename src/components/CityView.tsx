@@ -26,12 +26,20 @@ export default function CityView() {
     if (!ref.current) return
     let cancelled = false
     let game: { destroy: (removeCanvas: boolean) => void } | null = null
+    let unsubscribe: (() => void) | null = null
     Promise.all([import('phaser'), import('../city/PhaserScene')]).then(([Phaser, scene]) => {
       if (cancelled || !ref.current) return
+      // Ready comes from the scene's create(), not from constructing
+      // the Game: Phaser boots asynchronously and preload() loads the
+      // v3 building PNGs before create() runs, so declaring ready
+      // here dropped the loading text and showed the zoom buttons
+      // over a blank pane while they still forwarded to no scene
+      // (see onSceneReady in PhaserScene). Subscribe first, so a
+      // fast boot cannot create the scene before anyone is listening.
+      unsubscribe = scene.onSceneReady(() => { if (!cancelled) setStatus('ready') })
       game = new Phaser.default.Game({ type: Phaser.default.AUTO, parent: ref.current, width: 960, height: 560, backgroundColor: '#0a0a0b', scene: [scene.PhaserScene], scale: { mode: Phaser.default.Scale.RESIZE, autoCenter: Phaser.default.Scale.CENTER_BOTH } })
-      setStatus('ready')
     }).catch(() => { if (!cancelled) setStatus('error') })
-    return () => { cancelled = true; game?.destroy(true) }
+    return () => { cancelled = true; unsubscribe?.(); game?.destroy(true) }
   }, [])
   // No Phaser loop will ever run in the error state, so drive the
   // engine from a plain interval instead (see fallbackStep). Only
