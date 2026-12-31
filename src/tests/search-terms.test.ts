@@ -42,8 +42,8 @@ describe('search matches every term, in any order', () => {
   it('all three search boxes use the term match', async () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
-    expect(src).toContain('matchesSearch(`${a.name} ${a.role} ${a.state}')
-    expect(src).toContain('matchesSearch(`${e.time} ${e.category} ${e.agentName} ${e.message}`, ui.consoleSearch)')
-    expect(src).toContain('matchesSearch(`${m.type} tick ${m.tick}')
+    expect(src).toContain('matchesSearch(`${a.name} ${a.role} · ${a.state}')
+    expect(src).toContain('matchesSearch(`[${e.time}] [${e.category}] ${e.agentName}: ${e.message}`, ui.consoleSearch)')
+    expect(src).toContain('matchesSearch(`[${m.type}] tick ${m.tick}:')
   })
 })

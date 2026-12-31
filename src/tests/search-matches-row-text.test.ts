@@ -47,12 +47,12 @@ describe('search boxes match the text their rows display', () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
     // Registry row: name, role, state (and Paused).
-    expect(src).toContain("matchesSearch(`${a.name} ${a.role} ${a.state}${a.paused ? ' Paused' : ''}`, ui.search)")
+    expect(src).toContain("matchesSearch(`${a.name} ${a.role} · ${a.state}${a.paused ? ' · Paused' : ''}`, ui.search)")
     // Console row: [time] [category] agentName: message.
-    expect(src).toContain('matchesSearch(`${e.time} ${e.category} ${e.agentName} ${e.message}`, ui.consoleSearch)')
+    expect(src).toContain('matchesSearch(`[${e.time}] [${e.category}] ${e.agentName}: ${e.message}`, ui.consoleSearch)')
     // Memories row: [type] tick N: owner — summary — importance N.
     // Relevance: … (the tail is pinned in
-    // memory-search-importance.test.ts).
-    expect(src).toContain('matchesSearch(`${m.type} tick ${m.tick} ${agentName(m.ownerId)} ${m.agentIds.map(agentName).join(\' \')} ${m.summary} importance ${m.importance} relevance ${engine.relevanceWhy(m)}`, ui.memorySearch)')
+    // memory-search-importance.test.ts), participants appended.
+    expect(src).toContain('matchesSearch(`[${m.type}] tick ${m.tick}: ${agentName(m.ownerId)} — ${m.summary} — importance ${m.importance}. Relevance: ${engine.relevanceWhy(m)} ${m.agentIds.map(agentName).join(\' \')}`, ui.memorySearch)')
   })
 })

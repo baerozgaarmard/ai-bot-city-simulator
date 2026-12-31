@@ -46,6 +46,6 @@ describe('memory search matches the importance/relevance tail its rows print', (
   it('the memory search haystack includes the printed importance and relevance', async () => {
     const fs = await import('node:fs'); const path = await import('node:path')
     const src = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
-    expect(src).toContain('matchesSearch(`${m.type} tick ${m.tick} ${agentName(m.ownerId)} ${m.agentIds.map(agentName).join(\' \')} ${m.summary} importance ${m.importance} relevance ${engine.relevanceWhy(m)}`, ui.memorySearch)')
+    expect(src).toContain('matchesSearch(`[${m.type}] tick ${m.tick}: ${agentName(m.ownerId)} — ${m.summary} — importance ${m.importance}. Relevance: ${engine.relevanceWhy(m)} ${m.agentIds.map(agentName).join(\' \')}`, ui.memorySearch)')
   })
 })

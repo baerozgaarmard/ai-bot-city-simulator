@@ -242,6 +242,15 @@ export default function App() {
   // "Chef · Walking" row, MOVEMENT over 24 [MOVEMENT] console rows,
   // or episodic over [episodic] memory rows all returned the
   // no-match message, measured in a browser probe at 1400x900.
+  // The haystacks mirror the separator punctuation too, not just
+  // the fields: with bare fields joined by spaces, pasting a row
+  // into its own search box ("Bob Chef · Walking", "[08:02]
+  // [MOVEMENT] Wendy: …", "[episodic] tick 1746: Alice — …")
+  // emptied the list over the row just copied, and typing the
+  // bracketed category/type as displayed found nothing. The
+  // participants stay appended to the memory haystack, after the
+  // printed row, so they remain searchable without breaking the
+  // copied-row match.
   // The role filter's no-filter sentinel is the empty string, not
   // 'All': roles are free text, so an agent whose occupation is
   // literally "All" put a second identical "All" option in the
@@ -251,7 +260,7 @@ export default function App() {
   // restore rejects blank ones), so '' can never collide; the
   // state/category filters keep 'All', their values being fixed
   // lists no user text can join.
-  const filtered = useMemo(() => agents.filter(a => matchesSearch(`${a.name} ${a.role} ${a.state}${a.paused ? ' Paused' : ''}`, ui.search) && (!ui.roleFilter || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
+  const filtered = useMemo(() => agents.filter(a => matchesSearch(`${a.name} ${a.role} · ${a.state}${a.paused ? ' · Paused' : ''}`, ui.search) && (!ui.roleFilter || a.role === ui.roleFilter) && (ui.stateFilter === 'All' || a.state === ui.stateFilter)), [agents, ui.search, ui.roleFilter, ui.stateFilter, ui.tick, ui.rev])
   useEffect(() => {
     const focused = focusedRowRef.current
     if (!focused) return
@@ -289,7 +298,7 @@ export default function App() {
   // console's hidden matches were reachable nowhere as a list.
   // Matches are counted whole before the slice and the list below
   // says how many of how many it is showing, like the Memories cap.
-  const consoleMatches = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id) && (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && matchesSearch(`${e.time} ${e.category} ${e.agentName} ${e.message}`, ui.consoleSearch)), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.clearedEvents])
+  const consoleMatches = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id) && (ui.consoleCategory === 'All' || e.category === ui.consoleCategory) && matchesSearch(`[${e.time}] [${e.category}] ${e.agentName}: ${e.message}`, ui.consoleSearch)), [ui.tick, ui.rev, ui.consoleCategory, ui.consoleSearch, ui.clearedEvents])
   const consoleEvents = consoleMatches.slice(0, ui.consoleDensity === 'low' ? 50 : ui.consoleDensity === 'high' ? 300 : 150)
   // The Memories and Event Log rows are computed here, not inline in
   // the JSX, so their length is known: both views rendered a bare
@@ -321,7 +330,7 @@ export default function App() {
   // 1000" — and unlike the console's density slice there is no fuller
   // list behind this view. Matches are counted whole, rows capped,
   // and the view below says how many of how many it is showing.
-  const memoryMatches = useMemo(() => engine.memories.filter(m => (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && matchesSearch(`${m.type} tick ${m.tick} ${agentName(m.ownerId)} ${m.agentIds.map(agentName).join(' ')} ${m.summary} importance ${m.importance} relevance ${engine.relevanceWhy(m)}`, ui.memorySearch)), [ui.tick, ui.rev, ui.memorySearch, ui.memoryOwnerId])
+  const memoryMatches = useMemo(() => engine.memories.filter(m => (!ui.memoryOwnerId || m.ownerId === ui.memoryOwnerId) && matchesSearch(`[${m.type}] tick ${m.tick}: ${agentName(m.ownerId)} — ${m.summary} — importance ${m.importance}. Relevance: ${engine.relevanceWhy(m)} ${m.agentIds.map(agentName).join(' ')}`, ui.memorySearch)), [ui.tick, ui.rev, ui.memorySearch, ui.memoryOwnerId])
   const memoryRows = memoryMatches.slice(0, 200)
   const logEvents = useMemo(() => engine.events.filter(e => !ui.clearedEvents.has(e.id)), [ui.tick, ui.rev, ui.clearedEvents])
   const recentMemories = sel ? engine.memories.filter(m => m.ownerId === sel.id).slice(0, 5) : []
