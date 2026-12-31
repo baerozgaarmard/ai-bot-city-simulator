@@ -44,6 +44,9 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // the box finds the plain row. Curly apostrophes (U+2018/U+2019,
 // what autocorrect pastes in) fold to the straight one a keyboard
 // types, so "o'brien" finds an 'O\u2019Brien' row and vice versa.
+// Modifier-letter apostrophes (U+02BB ʻokina, U+02BC ʼ, what
+// pasted Hawaiian/Ukrainian text carries) fold the same way, so
+// "hawai'i" finds a 'Hawai\u02bbi' row and vice versa.
 // Invisible format characters pasted text carries (zero-width space,
 // soft hyphen, word joiner, bidi controls and marks, invisible math
 // operators, variation selectors, Hangul fillers, tag characters
@@ -61,7 +64,7 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // σ; toLowerCase does not), so 'νικοσ' — what a Greek keyboard's
 // sigma key types — finds a 'Νίκος' row.
 const SEARCH_FOLD: Record<string, string> = { æ: 'ae', œ: 'oe', ß: 'ss', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' }
-const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu, '').toLowerCase().replace(/ς/g, 'σ').replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
+const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019\u02bb\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu, '').toLowerCase().replace(/ς/g, 'σ').replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
 export const matchesSearch = (haystack: string, query: string) => foldSearch(query).split(/\s+/).filter(Boolean).every(term => foldSearch(haystack).includes(term))
 
 export default function App() {
@@ -386,10 +389,13 @@ export default function App() {
     // the search fold), and 'STRASSE' beside 'Straße' (ß folds to
     // ss, its usual uppercase), and 'İREM' beside 'irem' (İ is the
     // Turkish uppercase of i, but toLowerCase maps it to i plus a
-    // combining dot above, so the dot folds away), are the same
+    // combining dot above, so the dot folds away), and a
+    // modifier-apostrophe 'Hawai\u02bbi' beside "Hawai'i" (ʻokina
+    // U+02BB and ʼ U+02BC fold to the straight apostrophe, as in
+    // the search fold), are the same
     // name and must be rejected, not stored as an identical-looking
     // twin.
-    const nameKey = (s: string) => stripInvisible(s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-')).trim().replace(/\s+/g, ' ').toLowerCase().replace(/ς/g, 'σ').replace(/ß/g, 'ss').replace(/i\u0307/g, 'i')
+    const nameKey = (s: string) => stripInvisible(s.normalize('NFKC').replace(/[\u2018\u2019\u02bb\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-')).trim().replace(/\s+/g, ' ').toLowerCase().replace(/ς/g, 'σ').replace(/ß/g, 'ss').replace(/i\u0307/g, 'i')
     if (agents.some(a => nameKey(a.name) === nameKey(form.name))) { fail('name', 'An agent with that name already exists.'); return }
     // Role is required and trimmed, like the name: addAgent looks the
     // role up verbatim in WORKPLACE_BY_ROLE and the sprite palette, so

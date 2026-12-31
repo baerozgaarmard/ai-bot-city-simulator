@@ -292,8 +292,16 @@ const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u1
 // 'İŞÇİ' split the role filter beside 'işçi', hashing to a
 // different sprite palette; search already folded İ to i. The
 // i-plus-dot sequence folds to plain i, which also covers a name
-// typed in that decomposed form.
-const caseKey = (s: string) => s.toLowerCase().replace(/ς/g, 'σ').replace(/ß/g, 'ss').replace(/i\u0307/g, 'i')
+// typed in that decomposed form. Modifier-letter apostrophes are
+// the same hole: U+02BB (ʻokina, the correct Hawaiian spelling)
+// and U+02BC (ʼ, the apostrophe letter in Ukrainian and other
+// orthographies) are what pasted text carries where a keyboard
+// types the straight apostrophe, so 'Hawaiʻi' passed the duplicate
+// check beside "Hawai'i" and a 'Childrenʼs Teacher' split the
+// role filter beside "Children's Teacher", hashing to a different
+// sprite palette. Storage keeps the typed spelling — ʻ and ʼ are
+// the correct forms, like ς and ß — only comparisons fold.
+const caseKey = (s: string) => s.toLowerCase().replace(/ς/g, 'σ').replace(/ß/g, 'ss').replace(/i\u0307/g, 'i').replace(/[\u02bb\u02bc]/g, "'")
 const collapseWs = (s: string) => { const c = s.normalize('NFKC').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(INVISIBLE, '').trim().replace(/\s+/g, ' '); return /^[\u200c\u200d \p{M}]+$/u.test(c) ? '' : c }
 const canonicalRole = (role: string) => { const collapsed = collapseWs(role); return ROLE_BY_LOWER[collapsed.toLowerCase()] ?? collapsed }
 
