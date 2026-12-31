@@ -271,8 +271,16 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // stay on their base letters, but a name or role of only marks
 // (accents, vowel signs, tone marks) has no base character to
 // attach to and renders as a few floating marks, so collapseWs
-// collapses that to empty too.
-const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu
+// collapses that to empty too. Two gaps in the invisible set were
+// still open the same way: U+2065, the unassigned default-ignorable
+// between the invisible operators and the bidi isolates, and
+// U+FFF0-U+FFF8, the unassigned specials before the annotation
+// anchors, plus U+FFFC, the object replacement character rich-text
+// paste carries where an embedded object sat (zero width, no ink)
+// — a name of only U+2065 or U+FFFC created a blank agent and
+// 'Chef' plus U+FFFC missed the seed lookup and split the filter
+// — so they strip too.
+const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffc\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu
 // Case-insensitive comparison folds Greek final sigma too:
 // toLowerCase() keeps ς (U+03C2) distinct from σ (U+03C3) though both
 // are case variants of Σ and Unicode case folding maps ς to σ, so a
