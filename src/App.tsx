@@ -63,9 +63,18 @@ const VIEWS = [{ id: 'City', icon: Building2, label: 'City' }, { id: 'Agents', i
 // fold the same way, so '"jim"' finds a 'James \u201cJim\u201d' row.
 // Greek final sigma folds to medial sigma (case folding maps ς to
 // σ; toLowerCase does not), so 'νικοσ' — what a Greek keyboard's
-// sigma key types — finds a 'Νίκος' row.
-const SEARCH_FOLD: Record<string, string> = { æ: 'ae', œ: 'oe', ß: 'ss', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' }
-const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019\u02bb\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffc\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu, '').toLowerCase().replace(/ς/g, 'σ').replace(/[æœßøłđðþı]/g, c => SEARCH_FOLD[c])
+// sigma key types — finds a 'Νίκος' row. The rest of Europe's
+// non-decomposing Latin letters fold the same way as ø/ł above —
+// ħ (Maltese), ŋ/ŧ (Northern Sami), ə (Azerbaijani, romanized a:
+// Əhməd is Ahmad) and ĸ (Greenlandic) — so 'hamrun' finds a
+// 'Ħamrun' row. Catalan's ela geminada is the same hole in
+// punctuation form: 'Paral·lel' (and 'Paraŀlel', which NFKD
+// turns into the same l + middle dot) was invisible to a
+// 'parallel' search, so a middle dot between letters drops out;
+// the spaced ' · ' row separator stays, so a pasted row still
+// matches it.
+const SEARCH_FOLD: Record<string, string> = { æ: 'ae', œ: 'oe', ß: 'ss', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i', ħ: 'h', ŋ: 'n', ŧ: 't', ə: 'a', ĸ: 'k' }
+const foldSearch = (s: string) => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/(\p{L})·(?=\p{L})/gu, '$1').replace(/[\u2018\u2019\u02bb\u02bc]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2010\u2011]/g, '-').replace(/[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffc\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu, '').toLowerCase().replace(/ς/g, 'σ').replace(/[æœßøłđðþıħŋŧəĸ]/g, c => SEARCH_FOLD[c])
 export const matchesSearch = (haystack: string, query: string) => foldSearch(query).split(/\s+/).filter(Boolean).every(term => foldSearch(haystack).includes(term))
 
 export default function App() {
