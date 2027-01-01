@@ -443,7 +443,21 @@ export default function App() {
   // and doLoad reset it, so Clear -> Save -> Load brought every cleared
   // conversation back into the console and Event Log — the clear the
   // user made before saving was silently undone by loading that save.
-  const doSave = async () => { try { await saveWorld({ ...engine.snapshot(), clearedEventIds: [...ui.clearedEvents] }); alert('World saved locally (IndexedDB).') } catch { alert('World could not be saved — browser storage is unavailable or blocked.') } }
+  // Save asks before overwriting the one saved world, the mirror of
+  // Load asking before discarding the live one: the save is a single
+  // slot, so it used to replace the previous save on the click alone
+  // — hitting Save by mistake, beside Load, the button reached for to
+  // restore that save, silently destroyed it and the only dialog was
+  // the "World saved" alert after the fact, measured in a browser
+  // probe at 1400x900 (saved the 24-agent baseline, added a 25th
+  // agent, clicked Save again: no confirm, and Load then brought back
+  // 25 agents — the baseline was gone). The confirm comes only once a
+  // readable save is known to exist, so a first save (and overwriting
+  // a corrupted save, which loadWorld rejects) still just saves, and
+  // dismissing it leaves the previous save untouched. A storage
+  // failure reading the old save falls through to the write, whose
+  // own failure alert below still reports it.
+  const doSave = async () => { try { const existing = await loadWorld().catch(() => null); if (existing && !window.confirm('Overwrite the saved world? The previous save will be discarded.')) return; await saveWorld({ ...engine.snapshot(), clearedEventIds: [...ui.clearedEvents] }); alert('World saved locally (IndexedDB).') } catch { alert('World could not be saved — browser storage is unavailable or blocked.') } }
   // Load must reset the search/filter fields: they name agents, roles and
   // states of the world that was on screen, and restore() replaces that
   // world wholesale — so a search for an added agent ('Zed'), a role
