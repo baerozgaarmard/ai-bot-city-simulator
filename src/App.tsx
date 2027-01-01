@@ -470,7 +470,18 @@ export default function App() {
   // the set only ever names events the loaded world actually holds;
   // saves from before the field existed load with nothing cleared, as
   // they always did.
-  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } engine.restore(s); const liveEventIds = new Set(engine.events.map(e => e.id)); ui.set({ search: '', roleFilter: '', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', memoryOwnerId: null, selectedId: engine.agents.some(a => a.id === ui.selectedId) ? ui.selectedId : engine.agents[0].id, clearedEvents: new Set((s.clearedEventIds ?? []).filter(id => liveEventIds.has(id))) }); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
+  // Load asks before discarding the live world, like Reset does:
+  // it used to replace the world on the click alone, so hitting
+  // Load by mistake — it sits beside Save, the button reached for
+  // to protect unsaved progress — silently threw that progress
+  // away, and the only dialog was the "World loaded." alert after
+  // the fact, measured in a browser probe at 1400x900 (saved the
+  // 24-agent baseline, added a 25th agent, clicked Load: no
+  // confirm, the added agent gone). The confirm comes after the
+  // save is known to exist, so a missing save still just alerts,
+  // and before restore(), so dismissing it leaves the current
+  // world — and its filters — untouched.
+  const doLoad = async () => { try { const s = await loadWorld(); if (!s) { alert('No saved world found.'); return } if (!window.confirm('Load the saved world? Unsaved progress will be discarded.')) return; engine.restore(s); const liveEventIds = new Set(engine.events.map(e => e.id)); ui.set({ search: '', roleFilter: '', stateFilter: 'All', consoleSearch: '', consoleCategory: 'All', memorySearch: '', memoryOwnerId: null, selectedId: engine.agents.some(a => a.id === ui.selectedId) ? ui.selectedId : engine.agents[0].id, clearedEvents: new Set((s.clearedEventIds ?? []).filter(id => liveEventIds.has(id))) }); ui.sync(); alert('World loaded.') } catch { alert('Saved world is corrupted or incompatible and was not loaded.') } }
   const doReset = () => { if (window.confirm('Reset the simulation? Unsaved progress will be discarded.')) { window.location.reload() } }
   return (
     <div className="h-dvh w-screen flex flex-col bg-[#0a0a0b] text-gray-100 overflow-hidden">
