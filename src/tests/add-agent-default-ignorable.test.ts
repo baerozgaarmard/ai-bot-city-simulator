@@ -53,7 +53,7 @@ describe('add agent default-ignorable characters', () => {
     const app = fs.readFileSync(path.join(process.cwd(), 'src', 'App.tsx'), 'utf8')
     const submit = app.slice(app.indexOf('const submitAdd'), app.indexOf('const doSave'))
     expect(submit).toMatch(/\\u3164/)
-    expect(submit).toMatch(/\\u\{e0020\}-\\u\{e007f\}/)
+    expect(submit).toMatch(/\\u\{e0000\}-\\u\{e0fff\}/)
     expect(submit).toMatch(/fail\('name', 'Name is required\.'\)/)
     expect(submit).toMatch(/fail\('name', 'An agent with that name already exists\.'\)/)
   })

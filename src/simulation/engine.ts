@@ -233,9 +233,13 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // were the same hole again — so they strip too. The rest of the
 // default-ignorable set was still open the same way: the Hangul
 // fillers (U+3164/U+FFA0, the classic blank-name characters, and
-// U+115F/U+1160 they normalize to), tag characters (U+E0001,
-// U+E0020-U+E007F, what subdivision flag emoji carry), the
-// variation-selector supplement (U+E0100-U+E01EF), Mongolian free
+// U+115F/U+1160 they normalize to), the whole tag plane
+// (U+E0000-U+E0FFF: the language tag and tag characters
+// subdivision flag emoji carry, the variation-selector
+// supplement, and the unassigned gaps between them, which are
+// default-ignorable like the assigned parts and measure zero
+// width — a name of only U+E0000 created a blank agent and
+// 'Chef' plus U+E0080 split the filter), Mongolian free
 // variation selectors and vowel separator (U+180B-U+180F), Khmer
 // inherent aq/aa (U+17B4/U+17B5), interlinear annotation anchors
 // (U+FFF9-U+FFFB), shorthand format controls (U+1BCA0-U+1BCA3) and
@@ -280,7 +284,7 @@ for (const role of Object.keys(WORKPLACE_BY_ROLE)) ROLE_BY_LOWER[role.toLowerCas
 // — a name of only U+2065 or U+FFFC created a blank agent and
 // 'Chef' plus U+FFFC missed the seed lookup and split the filter
 // — so they strip too.
-const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffc\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0001}\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}]/gu
+const INVISIBLE = /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f-\u1160\u17b4-\u17b5\u180b-\u180f\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\u2800\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufffc\u{1bca0}-\u{1bca3}\u{1d173}-\u{1d17a}\u{e0000}-\u{e0fff}]/gu
 // Case-insensitive comparison folds Greek final sigma too:
 // toLowerCase() keeps ς (U+03C2) distinct from σ (U+03C3) though both
 // are case variants of Σ and Unicode case folding maps ς to σ, so a
