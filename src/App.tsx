@@ -794,7 +794,22 @@ export default function App() {
                 <input className="bg-gray-900 border border-gray-700 rounded px-2 py-0.5 text-sm flex-1 basis-32 min-w-0" placeholder="Search events…" value={ui.consoleSearch} onChange={e => ui.set({ consoleSearch: e.target.value })} aria-label="Search events" />
                 {/* Category options are the engine's emitted categories (EVENT_CATEGORIES), not a hardcoded list: the old list offered MEMORY and STATE, which no log() call ever produces, so either pick emptied the console permanently. */}
                 <select className="bg-gray-900 border border-gray-700 rounded text-sm min-w-0" value={ui.consoleCategory} aria-label="Filter events by category" onChange={e => ui.set({ consoleCategory: e.target.value })}><option>All</option>{EVENT_CATEGORIES.map(c => <option key={c}>{c}</option>)}</select>
-                <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => { engine.clearEvents(); ui.set({ clearedEvents: new Set(engine.events.map(e => e.id)) }); ui.sync() }}>Clear</button>
+                {/* Clear asks before discarding the log, like Reset,
+                    Load and Save-overwrite ask before discarding
+                    theirs: it used to empty the console and Event
+                    Log on the click alone, so hitting it by mistake
+                    — it sits beside Collapse, the button reached for
+                    to hide the console — silently destroyed the
+                    whole log with no dialog at all and no way back,
+                    measured in a browser probe at 1400x900 (60
+                    events in the console, Clear clicked with every
+                    dialog dismissed: no dialog appeared and the
+                    console read "No events to show."). The confirm
+                    comes only once a visible log is known to exist,
+                    so clearing an already-empty log still just
+                    clears, and before clearEvents() runs, so
+                    dismissing it leaves the log untouched. */}
+                <button className="text-xs px-2 py-1 bg-gray-800 rounded" onClick={() => { if (logEvents.length && !window.confirm('Clear the event log? The cleared events will be discarded.')) return; engine.clearEvents(); ui.set({ clearedEvents: new Set(engine.events.map(e => e.id)) }); ui.sync() }}>Clear</button>
                 <button ref={consoleToggleRef} className="text-xs px-2 py-1 bg-gray-800 rounded" aria-label="Collapse event console" onClick={() => toggleFocus(consoleToggleRef, { consoleCollapsed: true })}>Collapse</button>
               </div>
               {/* The event list is a named, focusable region, like the
